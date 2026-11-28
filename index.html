@@ -217,6 +217,11 @@ label.f textarea { height: auto; padding: 9px 11px; min-height: 64px; resize: ve
 .check { display: flex; gap: 8px; align-items: center; margin-top: 14px; font-size: 14px; color: var(--muted); }
 .check input { width: 18px; height: 18px; }
 
+.simctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.simctl input[type=date] { height: 38px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); padding: 0 10px; color: var(--text); }
+.simctl.on input[type=date] { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent); }
+.simbanner { display: flex; align-items: center; gap: 10px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); color: var(--text); border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; font-size: 14px; }
+.simbanner b { color: var(--accent); }
 #toast { position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 60; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; box-shadow: var(--shadow); }
 </style>
 </head>
@@ -331,7 +336,15 @@ function aktGBq(s, tag) {
   if (!s.eingang || s.aktivitaetEingangGBq == null || s.aktivitaetEingangGBq === "" || !h) return null;
   return s.aktivitaetEingangGBq * Math.exp(-Math.LN2 / h * Math.max(0, tage(s.eingang, tag)));
 }
-const stichtag = () => S.f.stichtag === "fiktiv" && D().fiktivesDatum ? D().fiktivesDatum : heuteISO();
+const isoPlusMonate = n => { const d = new Date(); d.setMonth(d.getMonth() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const simDatum = () => S.f.simDatum || D().fiktivesDatum || isoPlusMonate(3);
+const simuliert = () => S.f.stichtag === "fiktiv";
+const stichtag = () => simuliert() ? simDatum() : heuteISO();
+// Bedienelement für die Simulation (wird nicht gespeichert)
+const simCtl = () => `<div class="simctl${simuliert() ? " on" : ""}">${seg("stichtag", [["heute", "Heute"], ["fiktiv", "Simulation"]], S.f.stichtag)}
+  <input type="date" data-sim value="${esc(simDatum())}" title="Datum, für das die Aktivität berechnet wird">
+  ${[1, 3, 6, 12].map(m => `<button class="btn sm ghost" data-act="simPlus" data-v="${m}" title="heute + ${m} Monat${m > 1 ? "e" : ""}">+${m} M</button>`).join("")}</div>`;
+const simBanner = () => simuliert() ? `<div class="simbanner">🔮 <span>Simulation: Alle Aktivitäten sind für den <b>${fmtDatum(simDatum())}</b> berechnet (in ${tage(heuteISO(), simDatum())} Tagen). Es wird nichts gespeichert.</span><span style="flex:1"></span><button class="btn sm" data-act="f" data-k="stichtag" data-v="heute">Zurück zu heute</button></div>` : "";
 function summe(standort, nuklid, tag) {
   const l = D().strahler.filter(s => s.nuklid === nuklid && (standort === "Gesamt" || s.standort === standort) && !weg(s));
   return { anzahl: l.filter(zaehlt).length, offen: l.filter(s => s.status === "ungeklärt").length, bezug: l.filter(s => s.bezugswert).length,
@@ -458,10 +471,9 @@ const V = {
     const gesamt = nuklide.filter(n => genehmigung("Gesamt", n)).map(n => { const s = summe("Gesamt", n, tag), g = genehmigung("Gesamt", n); return nkZeile(n, s.liefTBq, g.maxTBq, s.anzahl, g.maxAnzahl, 2, s.offen); }).join("");
     const bezug = D().strahler.filter(s => !weg(s) && s.bezugswert).length;
     const naechste = [...ueber, ...bald].slice(0, 7);
-    return `<div class="pagehead"><div><h2>Übersicht</h2><p>${fik ? `Planungsstand zum ${fmtDatum(D().fiktivesDatum)}` : `Stand heute, ${fmtDatum(heuteISO())}`}</p></div><span class="sp"></span>
-        ${D().fiktivesDatum ? seg("stichtag", [["heute", "Heute"], ["fiktiv", `Fiktives Datum ${fmtDatum(D().fiktivesDatum)}`, "Planungsrechnung – das Datum stellst du unter Einstellungen ein"]], S.f.stichtag) : ""}</div>
+    return `<div class="pagehead"><div><h2>Übersicht</h2><p>${fik ? `Simulation zum ${fmtDatum(tag)}` : `Stand heute, ${fmtDatum(heuteISO())}`}</p></div><span class="sp"></span>${simCtl()}</div>${simBanner()}
       <div class="kpis">
-        <button class="card kpi" data-act="nav" data-v="strahler"><div class="v num">${fmt(gesTBq, 2)} <span style="font-size:15px;font-weight:600">TBq</span></div><div class="l">${fik ? "Aktivität am Stichtag" : "Aktivität heute"} · ${mitQuelle} Strahler</div></button>
+        <button class="card kpi" data-act="nav" data-v="strahler"><div class="v num">${fmt(gesTBq, 2)} <span style="font-size:15px;font-weight:600">TBq</span></div><div class="l">${fik ? `Aktivität am ${fmtDatum(tag)}` : "Aktivität heute"} · ${mitQuelle} Strahler</div></button>
         <button class="card kpi ${ueber.length ? "bad" : ""}" data-act="zuPruef" data-v="ueber"><div class="v num">${ueber.length}</div><div class="l">Prüfungen überfällig</div></button>
         <button class="card kpi ${bald.length ? "warn" : ""}" data-act="zuPruef" data-v="bald"><div class="v num">${bald.length}</div><div class="l">Prüfungen in den nächsten 3 Monaten</div></button>
         <button class="card kpi ${dosiBald().length ? "warn" : ""}" data-act="nav" data-v="dosimeter"><div class="v num">${dosiBald().length}</div><div class="l">Dosimeter laufen bald ab</div></button>
@@ -482,12 +494,12 @@ const V = {
     const liste = D().strahler.map((s, i) => ({ s, i })).filter(({ s }) => (!S.f.standort || s.standort === S.f.standort) && (!S.f.nuklid || s.nuklid === S.f.nuklid)
       && (S.f.status === "alle" || (S.f.status === "" ? !weg(s) : (s.status || "") === S.f.status)) && treffer(s, ["geraetenummer", "geraet", "nuklid", "strahlerNr", "halterNr", "bemerkung", "status"]));
     const kopf = `<div class="pagehead"><div><h2>Strahler</h2><p>Zum Bearbeiten oder für einen Quellentausch einen Strahler anklicken.</p></div><span class="sp"></span>
-      <button class="btn primary" data-act="neu" data-coll="strahler">${ico("plus")} Strahler anlegen</button></div>
+      ${simCtl()}<button class="btn primary" data-act="neu" data-coll="strahler">${ico("plus")} Strahler anlegen</button></div>${simBanner()}
       <div class="filters">${suche("Gerätenummer, Typ, Strahler-Nr. …")}${standortSeg()}${seg("nuklid", [["", "Alle Nuklide"], ...D().nuklide.map(n => [n.name, n.name])], S.f.nuklid)}
       ${seg("status", [["", "Aktuell"], ["ungeklärt", "Ungeklärt"], ["Leihgerät", "Leihgeräte"], ["zurückgegeben", "Zurückgegeben"], ["alle", "Alle"]], S.f.status)}
       <span style="flex:1"></span>${seg("strahlerModus", [["liste", ico("list") + "Liste"], ["tabelle", ico("table") + "Tabelle"]], S.f.strahlerModus)}</div>`;
     if (S.f.strahlerModus === "tabelle") {
-      const fk = D().fiktivesDatum;
+      const fk = simuliert() ? simDatum() : D().fiktivesDatum;
       return kopf + `<div class="card tablewrap"><table class="data"><thead><tr><th>Standort</th><th>Gerätenummer</th><th>Gerät</th><th>Nuklid</th><th>Status</th><th class="r">heute TBq</th><th class="r">heute Ci</th>${fk ? `<th class="r">TBq am ${fmtDatum(fk)}</th>` : ""}<th>Eingang</th><th class="r">Eingang GBq</th><th>Strahler-Nr.</th><th>Halter-Nr.</th><th>Kapsel Zul.</th><th>Versandstück</th><th>Bemerkung</th></tr></thead><tbody>
         ${liste.map(({ s, i }) => { const a = aktGBq(s, heuteISO()); return `<tr data-act="edit" data-coll="strahler" data-i="${i}"><td>${esc(ort(s.standort))}</td><td><b>${esc(s.geraetenummer)}</b></td><td>${esc(s.geraet)}</td><td>${esc(s.nuklid)}</td><td>${statusBadge(s)}</td>
           <td class="r num">${a == null ? "–" : fmt(a / 1000, 3)}</td><td class="r num">${a == null ? "–" : fmt(a / GBQ_CI)}</td>${fk ? `<td class="r num">${fmt((aktGBq(s, fk) ?? NaN) / 1000, 3)}</td>` : ""}
@@ -575,7 +587,7 @@ const V = {
         <div style="display:grid;gap:16px">
           <div class="card"><div class="card-h"><h3>Allgemein</h3></div><div class="card-b fgrid">
             <label class="f w">Titel<input class="inl" data-set="titel" value="${esc(D().titel)}"></label>
-            <label class="f w">Fiktives Datum (Planungsrechnung)<input class="inl" type="date" data-set="fiktiv" value="${esc(D().fiktivesDatum || "")}"></label></div></div>
+            <label class="f w">Vorgabe-Datum für die Simulation<input class="inl" type="date" data-set="fiktiv" value="${esc(D().fiktivesDatum || "")}"></label></div></div>
           <div class="card"><div class="card-h"><h3>Standorte</h3><span class="sp"></span><button class="btn sm" data-act="neuStandort">${ico("plus")} Standort</button></div><div class="card-b">
             <table class="formtable"><tr><th>Kürzel</th><th>Name</th><th title="Erscheint dieser Standort in der Mitarbeiter-Ansicht im Google Sheet?">Mitarbeiter-Ansicht</th></tr>${D().standorte.map(s => `<tr><td style="width:70px"><b>${esc(s)}</b></td><td>${inl(`data-set="ortname" data-v="${esc(s)}"`, ort(s))}</td>
             <td style="text-align:center"><input type="checkbox" style="width:18px;height:18px" data-set="ansicht" data-v="${esc(s)}"${D().ansichtStandorte.includes(s) ? " checked" : ""}></td></tr>`).join("")}</table>
@@ -613,7 +625,7 @@ function oeffneEditor(coll, i) {
     if (!istS) return;
     try {
       const tmp = { ...o }; for (const f of felder) tmp[f.k] = lese(f, form, false);
-      const a = aktGBq(tmp, heuteISO()), fd = D().fiktivesDatum, fk = fd ? aktGBq(tmp, fd) : null, rest = a != null && tmp.aktivitaetEingangGBq ? a / tmp.aktivitaetEingangGBq : null;
+      const a = aktGBq(tmp, heuteISO()), fd = simDatum(), fk = fd ? aktGBq(tmp, fd) : null, rest = a != null && tmp.aktivitaetEingangGBq ? a / tmp.aktivitaetEingangGBq : null;
       $("#calc").innerHTML = a == null ? `<div style="grid-column:1/-1" class="hint">Sobald Eingangsdatum und Aktivität eingetragen sind, siehst du hier die heutige Aktivität.</div>` :
         `<div><div class="v num">${fmt(a / 1000, 3)}</div><div class="l">TBq heute</div></div><div><div class="v num">${fmt(a / GBQ_CI)}</div><div class="l">Ci heute</div></div>
          <div><div class="v num">${fk == null ? "–" : fmt(fk / 1000, 3)}</div><div class="l">TBq am ${fd ? fmtDatum(fd) : "fiktiven Datum"}</div></div>
@@ -733,6 +745,7 @@ document.addEventListener("click", e => {
   const a = t.dataset.act, ds = t.dataset;
   if (a === "nav") { S.view = ds.v; S.f.suche = ""; render(); scrollTo(0, 0); }
   else if (a === "f") { S.f[ds.k] = ds.v; render(); }
+  else if (a === "simPlus") { S.f.simDatum = isoPlusMonate(+ds.v); S.f.stichtag = "fiktiv"; render(); }
   else if (a === "zuUngeklaert") { S.view = "strahler"; S.f.standort = ""; S.f.nuklid = ""; S.f.status = "ungeklärt"; S.f.suche = ""; render(); scrollTo(0, 0); }
   else if (a === "zuStrahler") { S.view = "strahler"; S.f.standort = ds.v; S.f.suche = ""; render(); scrollTo(0, 0); }
   else if (a === "zuPruef") {
@@ -762,7 +775,9 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("input", e => { if (e.target.dataset.act === "suche") { S.f.suche = e.target.value; render(); } });
 document.addEventListener("change", e => {
-  const el = e.target, set = el.dataset.set; if (!set) return;
+  const el = e.target;
+  if (el.dataset.sim !== undefined) { if (el.value && +el.value.slice(0, 4) >= 2000) { S.f.simDatum = el.value; S.f.stichtag = "fiktiv"; render(); $("[data-sim]")?.focus(); } return; }
+  const set = el.dataset.set; if (!set) return;
   const v = (el.value || "").trim();
   if (set === "titel") { D().titel = v; geaendert("Titel geändert"); }
   else if (set === "fiktiv") { D().fiktivesDatum = v; geaendert(`Fiktives Datum: ${fmtDatum(v) || "entfernt"}`); }

@@ -5,551 +5,758 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Strahlerverwaltung</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f3864'/%3E%3Ccircle cx='16' cy='16' r='3.2' fill='%23fff'/%3E%3Cpath d='M16 5a11 11 0 0 1 9.5 5.5L19 14a4 4 0 0 0-3-1.6zM6.5 10.5A11 11 0 0 1 16 5v7.4a4 4 0 0 0-3 1.6zM9.5 26.5 13 20a4 4 0 0 0 6 0l3.5 6.5a11 11 0 0 1-13 0z' fill='%23f0b429'/%3E%3C/svg%3E">
 <style>
 :root {
-  --bg: #f5f6f8; --panel: #ffffff; --text: #1d2330; --muted: #5d6676; --line: #dde1e8;
-  --accent: #1f5fbf; --accent-text: #ffffff; --hover: #eef3fb;
-  --ok: #1d7a46; --ok-bg: #e3f4ea; --warn: #8a5a00; --warn-bg: #fdf1d6; --bad: #b42318; --bad-bg: #fde7e5;
-  --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.06);
+  --bg: #f3f5f9; --surface: #ffffff; --surface-2: #f7f9fc; --text: #18202e; --muted: #5f6b7d; --faint: #8a95a6;
+  --line: #e2e7ef; --line-strong: #cfd7e3;
+  --brand: #1f3864; --brand-2: #2f5597; --accent: #2563eb; --on-accent: #ffffff;
+  --ok: #15803d; --ok-soft: #e6f6ec; --warn: #a16207; --warn-soft: #fdf3d8; --bad: #c0262d; --bad-soft: #fde8e8;
+  --nk-ir: #2563eb; --nk-se: #0f9488; --nk-co: #7c3aed; --nk-cs: #d97706; --nk-x: #64748b;
+  --shadow-sm: 0 1px 2px rgba(16,24,40,.05); --shadow: 0 1px 3px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.06);
+  --radius: 14px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #14171c; --panel: #1c2027; --text: #e6e9ef; --muted: #9aa3b2; --line: #2e343e;
-    --accent: #5b9bff; --accent-text: #0b1220; --hover: #232a35;
-    --ok: #5fd08f; --ok-bg: #16301f; --warn: #f0c060; --warn-bg: #33290f; --bad: #ff8a80; --bad-bg: #3a1714;
-    --shadow: 0 1px 2px rgba(0,0,0,.4);
+    --bg: #0f131a; --surface: #171c25; --surface-2: #1c2230; --text: #e7ebf2; --muted: #a2acbd; --faint: #7d889b;
+    --line: #283041; --line-strong: #344057;
+    --brand: #0d1a33; --brand-2: #3b6fd1; --accent: #6b9bff; --on-accent: #0b1220;
+    --ok: #4ade80; --ok-soft: #14301f; --warn: #fbbf24; --warn-soft: #33290f; --bad: #f87171; --bad-soft: #3a1617;
+    --nk-ir: #6b9bff; --nk-se: #2dd4bf; --nk-co: #a78bfa; --nk-cs: #fbbf24; --nk-x: #94a3b8;
+    --shadow-sm: none; --shadow: 0 1px 2px rgba(0,0,0,.5);
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
-.bar { max-width: 1400px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.bar h1 { font-size: 17px; margin: 0; margin-right: auto; }
-.status { font-size: 13px; color: var(--muted); }
-.status.dirty { color: var(--warn); font-weight: 600; }
-nav { max-width: 1400px; margin: 0 auto; padding: 0 16px; display: flex; gap: 4px; overflow-x: auto; }
-nav button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px; color: var(--muted); font: inherit; cursor: pointer; white-space: nowrap; }
-nav button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
-main { max-width: 1400px; margin: 0 auto; padding: 16px; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 16px; margin-bottom: 16px; }
-.card h2 { font-size: 16px; margin: 0 0 12px; }
-.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
-.toolbar .grow { flex: 1; }
-button.btn, a.btn { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 6px 12px; border-radius: 7px; cursor: pointer; text-decoration: none; }
-button.btn:hover { background: var(--hover); }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-button.primary:hover { background: var(--accent); filter: brightness(1.08); }
-button.danger { color: var(--bad); border-color: var(--bad); }
-button:disabled { opacity: .5; cursor: default; }
-input, select, textarea { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
-.toolbar input, .toolbar select { width: auto; }
-label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
-.tablewrap { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: 14px; }
-th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-th { font-size: 12px; color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-tbody tr.click { cursor: pointer; }
-tbody tr.click:hover { background: var(--hover); }
-tr.group td { background: var(--bg); font-weight: 600; font-size: 13px; }
-.pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; }
-.pill.ok { background: var(--ok-bg); color: var(--ok); }
-.pill.warn { background: var(--warn-bg); color: var(--warn); }
-.pill.bad { background: var(--bad-bg); color: var(--bad); }
-.pill.muted { background: var(--bg); color: var(--muted); }
-.meter { position: relative; height: 8px; background: var(--bg); border-radius: 4px; min-width: 80px; overflow: hidden; }
-.meter > span { position: absolute; inset: 0 auto 0 0; background: var(--ok); }
-.meter.warn > span { background: var(--warn); }
-.meter.bad > span { background: var(--bad); }
-.muted { color: var(--muted); }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+svg.i { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .hidden { display: none !important; }
-.login { max-width: 460px; margin: 40px auto; }
-.login .field { margin-bottom: 12px; }
-.err { color: var(--bad); font-size: 14px; margin-top: 8px; white-space: pre-wrap; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); } .faint { color: var(--faint); }
+
+/* ---------- Grundlayout ---------- */
+.topbar { position: sticky; top: 0; z-index: 20; background: var(--brand); color: #fff; }
+.topbar .in { max-width: 1280px; margin: 0 auto; height: 56px; padding: 0 24px; display: flex; align-items: center; gap: 12px; }
+.logo { width: 32px; height: 32px; border-radius: 9px; background: rgba(255,255,255,.12); display: grid; place-items: center; flex: none; }
+.topbar h1 { font-size: 16px; font-weight: 650; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .sp { flex: 1; }
+.chip-status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.12); white-space: nowrap; }
+.chip-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+.chip-status.dirty::before { background: #fbbf24; }
+.chip-status.local::before { background: #94a3b8; }
+.iconbtn { background: none; border: 0; color: inherit; width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; cursor: pointer; }
+.iconbtn:hover { background: rgba(127,127,127,.15); }
+
+.shell { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 210px 1fr; gap: 28px; padding: 24px 24px 120px; }
+.sidenav { position: sticky; top: 80px; align-self: start; display: flex; flex-direction: column; gap: 2px; }
+.navbtn { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; border: 0; background: none; color: var(--muted); cursor: pointer; text-align: left; font-weight: 550; }
+.navbtn:hover { background: var(--surface); color: var(--text); }
+.navbtn.active { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-sm); }
+.navbtn .badge { margin-left: auto; }
+main { min-width: 0; }
+@media (max-width: 900px) {
+  .shell { grid-template-columns: 1fr; gap: 12px; padding: 16px 16px 120px; }
+  .sidenav { position: static; flex-direction: row; overflow-x: auto; }
+}
+
+/* ---------- Bausteine ---------- */
+.pagehead { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 0 0 18px; }
+.pagehead h2 { font-size: 24px; margin: 0; letter-spacing: -.3px; }
+.pagehead p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.pagehead .sp { flex: 1; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.card-h { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+.card-h h3 { margin: 0; font-size: 15px; font-weight: 650; }
+.card-h .sp { flex: 1; }
+.card-b { padding: 0 16px 14px; }
+.grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 8px; }
+@media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+.kpi { padding: 14px 16px; text-align: left; font: inherit; cursor: pointer; }
+.kpi:hover { border-color: var(--line-strong); }
+.kpi .v { font-size: 28px; font-weight: 700; letter-spacing: -.5px; line-height: 1.2; }
+.kpi .l { font-size: 13px; color: var(--muted); }
+.kpi.bad .v { color: var(--bad); } .kpi.warn .v { color: var(--warn); }
+.section-t { font-size: 12.5px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin: 24px 2px 10px; display: flex; align-items: center; gap: 8px; }
+.section-t .sp { flex: 1; }
+.section-t .tot { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--text); font-size: 14px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); cursor: pointer; font-weight: 550; white-space: nowrap; text-decoration: none; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { filter: brightness(1.07); }
+.btn.ghost { border-color: transparent; background: none; }
+.btn.ghost:hover { background: var(--surface-2); }
+.btn.danger { color: var(--bad); }
+.btn.sm { height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.badge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 99px; font-size: 12px; font-weight: 650; background: var(--surface-2); color: var(--muted); white-space: nowrap; vertical-align: 1px; }
+.badge.bad { background: var(--bad-soft); color: var(--bad); }
+.nk { display: inline-grid; place-items: center; min-width: 54px; height: 24px; padding: 0 6px; border-radius: 7px; font-size: 12px; font-weight: 700; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
+
+.bar { height: 8px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 99px; background: var(--ok); }
+.bar.warn > i { background: var(--warn); } .bar.bad > i { background: var(--bad); } .bar.nk > i { background: var(--c); }
+.bar.thin { height: 5px; border: 0; }
+
+/* Filterleiste */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.search { position: relative; flex: 1 1 220px; max-width: 340px; }
+.search input { width: 100%; height: 38px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); padding: 0 12px 0 36px; }
+.search svg { position: absolute; left: 10px; top: 10px; width: 18px; height: 18px; color: var(--faint); }
+.seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: none; height: 30px; padding: 0 12px; border-radius: 7px; cursor: pointer; color: var(--muted); font-weight: 550; font-size: 14px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+.seg svg.i { width: 17px; height: 17px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Listen */
+.list { list-style: none; margin: 0; padding: 0; }
+.row { display: grid; grid-template-columns: 60px 1fr auto; gap: 14px; align-items: center; padding: 11px 16px; border-top: 1px solid var(--line); cursor: pointer; }
+.row.plain { grid-template-columns: 1fr auto; }
+.list > .row:first-child { border-top: 0; }
+.row:hover { background: var(--surface-2); }
+.row .t { font-weight: 620; }
+.row .s { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .main { min-width: 0; }
+.row .act { text-align: right; }
+.row .act .big { font-weight: 700; font-size: 16px; }
+.row .act .small { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+.row.dim .t, .row.dim .act, .row.dim .nk { opacity: .5; }
+.empty { padding: 28px 16px; text-align: center; color: var(--muted); }
+.duepills { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.due { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 10px; border-radius: 8px; font-size: 13px; font-weight: 600; background: var(--surface-2); border: 1px solid var(--line); white-space: nowrap; }
+.due .lbl { color: var(--muted); font-weight: 500; }
+.due.bad { background: var(--bad-soft); border-color: transparent; color: var(--bad); }
+.due.warn { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+.due.ok { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+.due.none, .due.plain { padding-right: 10px; }
+.due.none { color: var(--faint); }
+.due .done { border: 0; background: rgba(127,127,127,.14); color: inherit; height: 22px; padding: 0 7px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 650; }
+.due .done:hover { background: rgba(127,127,127,.3); }
+.due .done svg { width: 14px; height: 14px; stroke-width: 2.6; }
+.due.ok .done { display: none; }
+.row:hover .due.ok .done, .due.ok .done:focus-visible { display: inline-flex; }
+.due.ok:has(.done) { padding-right: 10px; }
+.row:hover .due.ok:has(.done) { padding-right: 4px; }
+
+/* Standortkarte */
+.loc .nkrow { display: grid; grid-template-columns: 62px 1fr 58px; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px dashed var(--line); }
+.loc .nkrow:first-child { border-top: 0; }
+.loc .nkrow .vals { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; font-size: 12.5px; margin-bottom: 5px; column-gap: 8px; }
+.loc .nkrow .vals > * { white-space: nowrap; }
+.loc .nkrow .vals b { font-size: 14px; }
+.card-h .muted { white-space: nowrap; }
+.loc .cnt { font-size: 13px; text-align: right; font-weight: 600; line-height: 1.25; }
+.loc .cnt small { display: block; font-weight: 400; color: var(--faint); font-size: 11.5px; }
+.loc .cnt.full { color: var(--warn); } .loc .cnt.over { color: var(--bad); }
+
+/* Tabelle */
+.tablewrap { overflow-x: auto; }
+table.data { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+table.data th, table.data td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.data th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--surface-2); position: sticky; top: 0; }
+table.data .r { text-align: right; }
+table.data tbody tr { cursor: pointer; } table.data tbody tr:hover { background: var(--surface-2); }
+
+/* Speicherleiste */
+.savebar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 20px; z-index: 40; width: min(760px, calc(100vw - 32px)); background: var(--text); color: var(--bg); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 10px 10px 10px 18px; display: flex; align-items: center; gap: 10px; }
+.savebar .txt { flex: 1; min-width: 0; font-size: 14px; }
+.savebar .txt b { display: block; }
+.savebar .txt span { display: block; opacity: .7; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.savebar .btn { border-color: transparent; }
+.savebar .btn.ghost { color: inherit; }
+.savebar .btn.ghost:hover { background: rgba(127,127,127,.25); }
+
+/* Dialoge */
+dialog { border: 0; padding: 0; background: var(--surface); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+dialog::backdrop { background: rgba(10,15,25,.45); }
+dialog.modal { border-radius: 16px; width: min(460px, calc(100vw - 32px)); }
+dialog.drawer { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(560px, 100vw); border-radius: 18px 0 0 18px; }
+dialog.drawer[open] { display: flex; flex-direction: column; animation: slidein .18s ease-out; }
+@keyframes slidein { from { transform: translateX(24px); } }
+.dlg-h { display: flex; align-items: center; gap: 10px; padding: 14px 14px 12px 20px; border-bottom: 1px solid var(--line); }
+.dlg-h h3 { margin: 0; font-size: 17px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlg-b { padding: 18px 20px; overflow-y: auto; flex: 1; }
+.dlg-f { display: flex; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); align-items: center; }
+.dlg-f .sp { flex: 1; }
+.fs { border: 0; padding: 0; margin: 0 0 20px; }
+.fs legend { font-size: 12px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 8px; padding: 0; }
+.fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fgrid .w { grid-column: 1 / -1; }
+label.f { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); font-weight: 550; }
+label.f input, label.f select, label.f textarea, .unit input, .unit select, .inl { height: 40px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); padding: 0 11px; color: var(--text); font-weight: 450; width: 100%; }
+label.f textarea { height: auto; padding: 9px 11px; min-height: 64px; resize: vertical; }
+.unit { display: flex; } label.f .unit input { flex: 1; min-width: 0; width: auto; border-radius: 10px 0 0 10px; } label.f .unit select { width: 84px; flex: none; border-radius: 0 10px 10px 0; border-left: 0; background: var(--surface-2); }
+.calcbox { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.calcbox .v { font-size: 19px; font-weight: 700; } .calcbox .l { font-size: 12px; color: var(--muted); }
+.calcbox .bar { grid-column: 1 / -1; margin-top: 6px; }
+.histo li { padding: 8px 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.err { color: var(--bad); font-size: 14px; margin-top: 10px; white-space: pre-wrap; }
 .hint { font-size: 13px; color: var(--muted); }
-dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--panel); color: var(--text); width: min(640px, calc(100vw - 32px)); box-shadow: var(--shadow); }
-dialog::backdrop { background: rgba(0,0,0,.35); }
-dialog form { padding: 16px; }
-dialog h3 { margin: 0 0 12px; font-size: 16px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
-.grid .wide { grid-column: 1 / -1; }
-.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
-.actions .left { margin-right: auto; }
-.calc { font-size: 13px; color: var(--muted); margin-top: 10px; }
-.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
-.kpi b { display: block; font-size: 22px; }
-.kpi span { font-size: 12px; color: var(--muted); }
-#toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; z-index: 20; }
+
+/* Einstellungen */
+.settings-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); align-items: start; }
+.formtable { width: 100%; border-collapse: collapse; }
+.formtable td, .formtable th { padding: 4px; text-align: left; }
+.formtable th { font-size: 12px; color: var(--muted); font-weight: 600; }
+.formtable .inl { height: 34px; border-radius: 8px; padding: 0 8px; }
+
+/* Anmeldung */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: radial-gradient(1000px 500px at 20% -10%, color-mix(in srgb, var(--brand-2) 25%, transparent), transparent), var(--bg); }
+.login .card { width: min(420px, 100%); padding: 28px; box-shadow: var(--shadow); }
+.login h2 { margin: 14px 0 4px; font-size: 22px; }
+.login .logo { width: 48px; height: 48px; border-radius: 13px; background: var(--brand); }
+.login label.f { margin-top: 14px; }
+.login details { margin-top: 14px; font-size: 14px; }
+.login summary { cursor: pointer; color: var(--muted); }
+.check { display: flex; gap: 8px; align-items: center; margin-top: 14px; font-size: 14px; color: var(--muted); }
+.check input { width: 18px; height: 18px; }
+
+#toast { position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 60; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; box-shadow: var(--shadow); }
 </style>
 </head>
 <body>
-<header>
-  <div class="bar">
-    <h1 id="titel">Strahlerverwaltung</h1>
-    <span id="status" class="status"></span>
-    <button class="btn primary hidden" id="btnSave">Speichern</button>
-    <button class="btn hidden" id="btnMenu" title="Weitere Aktionen">⋯</button>
-  </div>
-  <nav id="tabs" class="hidden"></nav>
-</header>
 
-<main>
-  <section id="login" class="card login">
-    <h2>Anmelden</h2>
-    <p class="hint">Die Daten liegen im privaten GitHub-Repository. Zum Laden und Speichern brauchst du ein persönliches GitHub-Token
-      (Fine-grained, nur für dieses Repository, Berechtigung <b>Contents: Read and write</b>). Das Token bleibt nur in diesem Browser gespeichert.</p>
-    <label class="field">GitHub-Token<input id="inToken" type="password" autocomplete="off" placeholder="github_pat_…"></label>
-    <label class="field">Repository<input id="inRepo" value="sswoboda-bit/Geraete"></label>
-    <div class="grid">
-      <label class="field">Branch<input id="inBranch" value="main"></label>
-      <label class="field">Datei<input id="inPath" value="daten/geraete.json"></label>
-    </div>
-    <label class="field" style="flex-direction:row;align-items:center;gap:8px;margin-top:12px"><input id="inRemember" type="checkbox" checked style="width:auto"> Token in diesem Browser merken</label>
-    <div class="actions">
-      <label class="btn left" style="cursor:pointer">Lokale Datei öffnen<input id="inFile" type="file" accept=".json,application/json" class="hidden"></label>
-      <button class="btn primary" id="btnLogin">Verbinden</button>
-    </div>
+<!-- Anmeldung -->
+<section id="login" class="login">
+  <div class="card">
+    <div class="logo"><svg viewBox="0 0 32 32" width="30" height="30"><circle cx="16" cy="16" r="3.2" fill="#fff"/><path d="M16 5a11 11 0 0 1 9.5 5.5L19 14a4 4 0 0 0-3-1.6zM6.5 10.5A11 11 0 0 1 16 5v7.4a4 4 0 0 0-3 1.6zM9.5 26.5 13 20a4 4 0 0 0 6 0l3.5 6.5a11 11 0 0 1-13 0z" fill="#f0b429"/></svg></div>
+    <h2>Strahlerverwaltung</h2>
+    <p class="hint" style="margin:0">Melde dich mit deinem persönlichen GitHub-Token an. Es bleibt nur in diesem Browser gespeichert.</p>
+    <label class="f">GitHub-Token<input id="inToken" type="password" autocomplete="current-password" placeholder="github_pat_…"></label>
+    <label class="check"><input id="inRemember" type="checkbox" checked> In diesem Browser angemeldet bleiben</label>
+    <details>
+      <summary>Erweitert</summary>
+      <label class="f">Repository<input id="inRepo" value="sswoboda-bit/Geraete"></label>
+      <div class="fgrid">
+        <label class="f">Branch<input id="inBranch" value="main"></label>
+        <label class="f">Datei<input id="inPath" value="daten/geraete.json"></label>
+      </div>
+      <label class="btn" style="margin-top:14px;width:100%">Lokale Datei ansehen (ohne Speichern)<input id="inFile" type="file" accept=".json,application/json" class="hidden"></label>
+    </details>
+    <button class="btn primary" id="btnLogin" style="width:100%;margin-top:18px;height:44px">Anmelden</button>
     <div id="loginErr" class="err"></div>
-  </section>
-  <div id="app" class="hidden"></div>
-</main>
-
-<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
-<dialog id="dlgMenu"><form method="dialog">
-  <h3>Weitere Aktionen</h3>
-  <div class="actions" style="justify-content:flex-start">
-    <button class="btn" value="reload">Neu laden (Änderungen verwerfen)</button>
-    <button class="btn" value="export">Daten als Datei herunterladen</button>
-    <button class="btn danger" value="logout">Abmelden</button>
-    <button class="btn" value="">Schließen</button>
   </div>
-</form></dialog>
-<div id="toast" class="hidden"></div>
+</section>
+
+<!-- App -->
+<div id="app" class="hidden">
+  <header class="topbar"><div class="in">
+    <div class="logo"><svg viewBox="0 0 32 32" width="22" height="22"><circle cx="16" cy="16" r="3.2" fill="#fff"/><path d="M16 5a11 11 0 0 1 9.5 5.5L19 14a4 4 0 0 0-3-1.6zM6.5 10.5A11 11 0 0 1 16 5v7.4a4 4 0 0 0-3 1.6zM9.5 26.5 13 20a4 4 0 0 0 6 0l3.5 6.5a11 11 0 0 1-13 0z" fill="#f0b429"/></svg></div>
+    <h1 id="titel">Strahlerverwaltung</h1>
+    <div class="sp"></div>
+    <span id="status" class="chip-status">Gespeichert</span>
+  </div></header>
+  <div class="shell">
+    <nav class="sidenav" id="sidenav"></nav>
+    <main id="main"></main>
+  </div>
+  <div id="savebar" class="savebar hidden">
+    <div class="txt"><b id="saveCount"></b><span id="saveList"></span></div>
+    <button class="btn ghost sm" data-act="discard">Verwerfen</button>
+    <button class="btn primary" data-act="save" id="btnSave">Speichern</button>
+  </div>
+</div>
+
+<dialog id="drawer" class="drawer"></dialog>
+<dialog id="modal" class="modal"></dialog>
+<div id="toast" class="hidden" role="status"></div>
+
+<!-- Icons -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-atom" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.6"/><ellipse cx="12" cy="12" rx="10" ry="4.2"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(120 12 12)"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="m8.5 15 2.3 2.3 4.7-4.6"/></symbol>
+  <symbol id="i-badge" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10" r="2.6"/><path d="M8.5 16.5h7"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h8M12 13v4"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+</svg>
 
 <script>
 "use strict";
-// ---------- Hilfsfunktionen ----------
+// ================= Hilfsfunktionen =================
 const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const store = {
-  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
-  del(k) { try { localStorage.removeItem(k); } catch {} },
-};
-const fmt = (n, d = 2) => n == null || n === "" || isNaN(n) ? "" : Number(n).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
-const MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+const ico = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
+const fmt = (n, d = 2) => n == null || n === "" || isNaN(n) ? "–" : Number(n).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const MON = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+const MONL = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const pad = n => String(n).padStart(2, "0");
+const heuteISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const heuteYM = () => heuteISO().slice(0, 7);
 const fmtDatum = iso => { if (!iso) return ""; const [y, m, d] = iso.split("-"); return `${d}.${m}.${y}`; };
-const fmtMonat = ym => { if (!ym) return ""; const [y, m] = ym.split("-"); return `${MONATE[+m - 1]} ${y}`; };
-const heuteISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const tageZwischen = (a, b) => (Date.UTC(...b.split("-").map((x, i) => i === 1 ? x - 1 : +x)) - Date.UTC(...a.split("-").map((x, i) => i === 1 ? x - 1 : +x))) / 86400000;
+const fmtMonat = (ym, lang) => { if (!ym) return ""; const [y, m] = ym.split("-"); return `${(lang ? MONL : MON)[+m - 1]} ${y}`; };
+const tage = (a, b) => { const p = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 864e5); };
+const monatPlus = (ym, n) => { let [y, m] = ym.split("-").map(Number); m += n; y += Math.floor((m - 1) / 12); m = ((m - 1) % 12 + 12) % 12 + 1; return `${y}-${pad(m)}`; };
+const monateBis = ym => { const [y, m] = ym.split("-").map(Number); const [hy, hm] = heuteYM().split("-").map(Number); return (y - hy) * 12 + (m - hm); };
 const neueId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const GBQ_PRO_CI = 37;
+const parseZahl = v => { v = String(v ?? "").trim(); if (!v) return null; if (v.includes(",")) v = v.replace(/\./g, "").replace(",", "."); const n = Number(v); return isNaN(n) ? NaN : n; };
+const GBQ_CI = 37;
+const fmtMax = n => Number(n).toLocaleString("de-DE", { maximumFractionDigits: 3 });
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add("hidden"), 3500); }
 
-function toast(msg) {
-  const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden");
-  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), 3000);
-}
+// ================= Zustand =================
+const S = { daten: null, sha: null, cfg: null, quelle: null, aend: [], view: "uebersicht",
+  f: { suche: "", standort: "", nuklid: "", pruefTab: "geraete", faellig: "alle", strahlerModus: "liste", stichtag: "heute" } };
+const D = () => S.daten;
+const ort = code => (D().standortNamen || {})[code] || code || "–";
+const nkVar = n => ({ Ir192: "--nk-ir", Se75: "--nk-se", Co60: "--nk-co", Cs137: "--nk-cs" }[n] || "--nk-x");
+const nkBadge = n => `<span class="nk" style="--c:var(${nkVar(n)})">${n ? esc(n.replace(/^([A-Za-z]+)(\d+)$/, "$1-$2")) : "–"}</span>`;
+const inaktiv = st => /stillgelegt|leer/i.test(st || "");
 
-// ---------- Zustand ----------
-const S = { daten: null, sha: null, quelle: null, dirty: false, tab: "strahler", filter: { standort: "", suche: "" } };
-const cfg = () => ({ token: S.token, repo: $("#inRepo").value.trim(), branch: $("#inBranch").value.trim(), path: $("#inPath").value.trim() });
-
-// ---------- Berechnungen ----------
-function hwz(nuklid) { return S.daten.nuklide.find(n => n.name === nuklid)?.hwzTage; }
-function aktivitaetGBq(s, stichtag) {
+// ================= Berechnungen =================
+const hwz = n => D().nuklide.find(x => x.name === n)?.hwzTage;
+function aktGBq(s, tag) {
   const h = hwz(s.nuklid);
   if (!s.eingang || s.aktivitaetEingangGBq == null || s.aktivitaetEingangGBq === "" || !h) return null;
-  const t = Math.max(0, tageZwischen(s.eingang, stichtag));
-  return s.aktivitaetEingangGBq * Math.exp(-Math.LN2 / h * t);
+  return s.aktivitaetEingangGBq * Math.exp(-Math.LN2 / h * Math.max(0, tage(s.eingang, tag)));
 }
-function summen() {
-  const heute = heuteISO(), fik = S.daten.fiktivesDatum || heute;
-  const rows = [];
-  const keys = new Map();
-  for (const g of S.daten.genehmigungen) keys.set(g.standort + "|" + g.nuklid, g);
-  for (const s of S.daten.strahler) if (s.standort && s.nuklid && !keys.has(s.standort + "|" + s.nuklid)) keys.set(s.standort + "|" + s.nuklid, { standort: s.standort, nuklid: s.nuklid, maxTBq: null, maxAnzahl: null });
-  for (const g of keys.values()) {
-    const liste = S.daten.strahler.filter(s => s.nuklid === g.nuklid && (g.standort === "Gesamt" || s.standort === g.standort));
-    const akt = liste.reduce((a, s) => a + (aktivitaetGBq(s, heute) || 0), 0) / 1000;
-    const fikt = liste.reduce((a, s) => a + (aktivitaetGBq(s, fik) || 0), 0) / 1000;
-    const lief = liste.reduce((a, s) => a + (Number(s.aktivitaetEingangGBq) || 0), 0) / 1000;
-    rows.push({ ...g, aktTBq: akt, fikTBq: fikt, liefTBq: lief, anzahl: liste.length, auslastung: g.maxTBq ? akt / g.maxTBq : null, auslastungFik: g.maxTBq ? fikt / g.maxTBq : null, auslastungLief: g.maxTBq ? lief / g.maxTBq : null });
-  }
-  const ord = [...S.daten.standorte, "Gesamt"];
-  const nOrd = S.daten.nuklide.map(n => n.name);
-  rows.sort((a, b) => (ord.indexOf(a.standort) - ord.indexOf(b.standort)) || (nOrd.indexOf(a.nuklid) - nOrd.indexOf(b.nuklid)));
-  return rows;
+const stichtag = () => S.f.stichtag === "fiktiv" && D().fiktivesDatum ? D().fiktivesDatum : heuteISO();
+function summe(standort, nuklid, tag) {
+  const l = D().strahler.filter(s => s.nuklid === nuklid && (standort === "Gesamt" || s.standort === standort));
+  return { anzahl: l.length, aktTBq: l.reduce((a, s) => a + (aktGBq(s, tag) || 0), 0) / 1000, liefTBq: l.reduce((a, s) => a + (Number(s.aktivitaetEingangGBq) || 0), 0) / 1000 };
 }
-function faelligkeit(ym) {
-  if (!ym) return null;
-  const [y, m] = ym.split("-").map(Number); const d = new Date();
-  const diff = (y - d.getFullYear()) * 12 + (m - (d.getMonth() + 1));
-  return diff;
-}
-function faelligPill(ym, inaktiv) {
-  if (!ym) return "";
-  const diff = faelligkeit(ym);
-  const cls = inaktiv ? "muted" : diff < 0 ? "bad" : diff <= 2 ? "warn" : "ok";
-  return `<span class="pill ${cls}">${fmtMonat(ym)}</span>`;
-}
-const istInaktiv = st => /stillgelegt|leer/i.test(st || "");
+const genehmigung = (st, nk) => D().genehmigungen.find(g => g.standort === st && g.nuklid === nk);
+const quote = (wert, max) => max ? wert / max : null;
+const stufe = q => q == null ? "" : q > 1 ? "bad" : q >= .8 ? "warn" : "";
+const dueKlasse = ym => { const m = monateBis(ym); return m < 0 ? "bad" : m <= 2 ? "warn" : "ok"; };
 
-// ---------- Felder und Sammlungen ----------
-const opt = { standort: () => S.daten.standorte, nuklid: () => S.daten.nuklide.map(n => n.name), standortGesamt: () => [...S.daten.standorte, "Gesamt"] };
-const SAMMLUNGEN = {
-  strahler: { titel: "Strahler", prefix: "s", felder: [
-    { k: "standort", l: "Standort", t: "select", o: opt.standort },
-    { k: "geraetenummer", l: "Gerätenummer", req: true },
-    { k: "geraet", l: "Gerät" },
-    { k: "nuklid", l: "Nuklid", t: "select", o: opt.nuklid },
-    { k: "strahlerNr", l: "Strahler/HRQ-Nr." },
-    { k: "halterNr", l: "Strahlerhalter-Nr." },
-    { k: "kapselZul", l: "Kapsel Zul.-Nr." },
-    { k: "versandZul", l: "Versandstück-Zul." },
-    { k: "eingang", l: "Eingang am", t: "date" },
-    { k: "aktivitaetEingangGBq", l: "Aktivität bei Eingang (GBq)", t: "number" },
-    { k: "bemerkung", l: "Bemerkung", t: "textarea" },
-  ]},
-  personendosimeter: { titel: "Personendosimeter", prefix: "p", felder: [
-    { k: "geraet", l: "Gerät" }, { k: "nr", l: "Nr.", req: true }, { k: "nutzer", l: "Nutzer" },
-    { k: "bis", l: "gültig bis", t: "month" }, { k: "bemerkung", l: "Bemerkung", t: "textarea" } ]},
-  ortsdosimeter: { titel: "Ortsdosimeter", prefix: "o", felder: [
-    { k: "geraet", l: "Gerät" }, { k: "nr", l: "Nr.", req: true }, { k: "standort", l: "Standort" },
-    { k: "bis", l: "gültig bis", t: "month" }, { k: "bemerkung", l: "Bemerkung", t: "textarea" } ]},
-  inspektionGeraete: { titel: "Geräteprüfung", prefix: "g", felder: [
-    { k: "geraet", l: "Gerät", req: true }, { k: "standort", l: "Standort", t: "select", o: opt.standort },
-    { k: "pruefung1J", l: "nächste 1-Jahres-Prüfung", t: "month" }, { k: "pruefung3J", l: "nächste 3-Jahres-Prüfung", t: "month" },
-    { k: "status", l: "Status", t: "select", o: () => ["", "Leihgerät", "Leer", "Stillgelegt"] },
-    { k: "bemerkung", l: "Bemerkung", t: "textarea" } ]},
-  roehren: { titel: "Röntgenröhre", prefix: "r", felder: [
-    { k: "geraet", l: "Röhre", req: true }, { k: "standort", l: "Standort", t: "select", o: opt.standort },
-    { k: "pruefung5J", l: "nächste 5-Jahres-Prüfung", t: "month" }, { k: "bemerkung", l: "Bemerkung", t: "textarea" } ]},
-  zubehoer: { titel: "Zubehör", prefix: "z", felder: [
-    { k: "standort", l: "Standort", t: "select", o: opt.standort },
-    { k: "kategorie", l: "Kategorie", t: "select", o: () => ["Fernbedienung", "Strahlerführung", "Ausfahranschluss", "Ausfahrspitze", "Gewindemuffe", "Aufsteckblende", "Sonstiges"] },
-    { k: "bezeichnung", l: "Bezeichnung", req: true }, { k: "info", l: "Länge / Typ" },
-    { k: "naechstePruefung", l: "nächste Prüfung", t: "month" }, { k: "bemerkung", l: "Bemerkung", t: "textarea" } ]},
-  nuklide: { titel: "Nuklid", prefix: "", felder: [
-    { k: "name", l: "Nuklid", req: true }, { k: "hwzTage", l: "Halbwertszeit (Tage)", t: "number", req: true } ]},
-  genehmigungen: { titel: "Genehmigungswert", prefix: "", felder: [
-    { k: "standort", l: "Standort", t: "select", o: opt.standortGesamt }, { k: "nuklid", l: "Nuklid", t: "select", o: opt.nuklid },
-    { k: "maxTBq", l: "max. möglich (TBq)", t: "number" }, { k: "maxAnzahl", l: "max. Anzahl Strahler", t: "number" } ]},
+function termine() {
+  const t = [];
+  D().inspektionGeraete.forEach((g, i) => { if (inaktiv(g.status)) return;
+    if (g.pruefung1J) t.push({ coll: "inspektionGeraete", i, feld: "pruefung1J", n: 12, art: "1-Jahres-Prüfung", name: g.geraet, st: g.standort, ym: g.pruefung1J });
+    if (g.pruefung3J) t.push({ coll: "inspektionGeraete", i, feld: "pruefung3J", n: 36, art: "3-Jahres-Prüfung", name: g.geraet, st: g.standort, ym: g.pruefung3J }); });
+  D().roehren.forEach((r, i) => { if (r.pruefung5J) t.push({ coll: "roehren", i, feld: "pruefung5J", n: 60, art: "5-Jahres-Prüfung", name: r.geraet, st: r.standort, ym: r.pruefung5J }); });
+  D().zubehoer.forEach((z, i) => { if (z.naechstePruefung) t.push({ coll: "zubehoer", i, feld: "naechstePruefung", n: 12, art: z.kategorie, name: z.bezeichnung + (z.info ? ` · ${z.info}` : ""), st: z.standort, ym: z.naechstePruefung }); });
+  return t.sort((a, b) => a.ym.localeCompare(b.ym));
+}
+const dosiBald = () => [...D().personendosimeter, ...D().ortsdosimeter].filter(d => d.bis && monateBis(d.bis) <= 2);
+
+// ================= Felder =================
+const opts = { standort: () => D().standorte.map(s => [s, ort(s)]), nuklid: () => D().nuklide.map(n => [n.name, n.name]), standortG: () => [...D().standorte.map(s => [s, ort(s)]), ["Gesamt", "Gesamtgenehmigung"]] };
+const KATEGORIEN = ["Fernbedienung", "Strahlerführung", "Ausfahranschluss", "Ausfahrspitze", "Gewindemuffe", "Aufsteckblende", "Sonstiges"];
+const COLL = {
+  strahler: { t: "Strahler", p: "s", name: o => o.geraetenummer, gruppen: [
+    ["Gerät", [{ k: "geraetenummer", l: "Gerätenummer", req: 1 }, { k: "geraet", l: "Gerätetyp" }, { k: "standort", l: "Standort", t: "select", o: opts.standort }, { k: "nuklid", l: "Nuklid", t: "select", o: opts.nuklid }]],
+    ["Aktuelle Quelle", [{ k: "eingang", l: "Eingang am", t: "date" }, { k: "aktivitaetEingangGBq", l: "Aktivität bei Eingang", t: "akt" }, { k: "strahlerNr", l: "Strahler/HRQ-Nr." }, { k: "halterNr", l: "Strahlerhalter-Nr." }]],
+    ["Zulassungen", [{ k: "kapselZul", l: "Kapsel Zul.-Nr." }, { k: "versandZul", l: "Versandstück-Zul." }]],
+    ["Sonstiges", [{ k: "bemerkung", l: "Bemerkung", t: "area" }]] ] },
+  inspektionGeraete: { t: "Gerät", p: "g", name: o => o.geraet, gruppen: [["Gerät", [{ k: "geraet", l: "Gerät", req: 1 }, { k: "standort", l: "Standort", t: "select", o: opts.standort },
+    { k: "status", l: "Status", t: "select", o: () => [["", "In Betrieb"], ["Leihgerät", "Leihgerät"], ["Leer", "Leer"], ["Stillgelegt", "Stillgelegt"]] }]],
+    ["Nächste Prüfungen", [{ k: "pruefung1J", l: "1-Jahres-Prüfung", t: "month" }, { k: "pruefung3J", l: "3-Jahres-Prüfung", t: "month" }]], ["Sonstiges", [{ k: "bemerkung", l: "Bemerkung", t: "area" }]]] },
+  roehren: { t: "Röntgenröhre", p: "r", name: o => o.geraet, gruppen: [["Röhre", [{ k: "geraet", l: "Bezeichnung", req: 1 }, { k: "standort", l: "Standort", t: "select", o: opts.standort }, { k: "pruefung5J", l: "Nächste 5-Jahres-Prüfung", t: "month" }]], ["Sonstiges", [{ k: "bemerkung", l: "Bemerkung", t: "area" }]]] },
+  zubehoer: { t: "Zubehör", p: "z", name: o => o.bezeichnung, gruppen: [["Zubehör", [{ k: "bezeichnung", l: "Bezeichnung", req: 1 }, { k: "kategorie", l: "Kategorie", t: "select", o: () => KATEGORIEN.map(k => [k, k]) },
+    { k: "info", l: "Länge / Typ" }, { k: "standort", l: "Standort", t: "select", o: opts.standort }, { k: "naechstePruefung", l: "Nächste Prüfung", t: "month" }]], ["Sonstiges", [{ k: "bemerkung", l: "Bemerkung", t: "area" }]]] },
+  personendosimeter: { t: "Personendosimeter", p: "p", name: o => `${o.nutzer || "–"} (${o.nr})`, gruppen: [["Dosimeter", [{ k: "nutzer", l: "Nutzer" }, { k: "nr", l: "Nummer", req: 1 }, { k: "geraet", l: "Gerät" }, { k: "bis", l: "Gültig bis", t: "month" }]], ["Sonstiges", [{ k: "bemerkung", l: "Bemerkung", t: "area" }]]] },
+  ortsdosimeter: { t: "Ortsdosimeter", p: "o", name: o => `${o.geraet} (${o.nr})`, gruppen: [["Dosimeter", [{ k: "geraet", l: "Gerät" }, { k: "nr", l: "Nummer", req: 1 }, { k: "standort", l: "Standort" }, { k: "bis", l: "Gültig bis", t: "month" }]], ["Sonstiges", [{ k: "bemerkung", l: "Bemerkung", t: "area" }]]] },
+  genehmigungen: { t: "Genehmigungswert", p: "", name: o => `${o.standort === "Gesamt" ? "Gesamt" : ort(o.standort)} · ${o.nuklid}`, gruppen: [["Genehmigung", [{ k: "standort", l: "Gilt für", t: "select", o: opts.standortG }, { k: "nuklid", l: "Nuklid", t: "select", o: opts.nuklid },
+    { k: "maxTBq", l: "max. Gesamtaktivität (TBq)", t: "num" }, { k: "maxAnzahl", l: "max. Anzahl Strahler", t: "num" }]]] },
+  nuklide: { t: "Nuklid", p: "", name: o => o.name, gruppen: [["Nuklid", [{ k: "name", l: "Bezeichnung (z. B. Ir192)", req: 1 }, { k: "hwzTage", l: "Halbwertszeit (Tage)", t: "num" }]]] },
 };
 
-function feldHtml(f, wert) {
-  const id = "f_" + f.k, w = wert ?? "";
-  const wide = f.t === "textarea" ? " wide" : "";
-  let input;
-  if (f.t === "select") {
-    const opts = f.o(); if (w && !opts.includes(w)) opts.push(w);
-    input = `<select id="${id}">${opts.map(o => `<option${o === w ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-  } else if (f.t === "textarea") input = `<textarea id="${id}" rows="2">${esc(w)}</textarea>`;
-  else if (f.t === "number") input = `<input id="${id}" inputmode="decimal" value="${esc(w === "" ? "" : String(w).replace(".", ","))}">`;
-  else input = `<input id="${id}" type="${f.t || "text"}" value="${esc(w)}"${f.req ? " required" : ""}>`;
-  return `<label class="field${wide}">${esc(f.l)}${input}</label>`;
+function feld(f, w) {
+  const id = "f_" + f.k; w = w ?? "";
+  let inp;
+  if (f.t === "select") { const o = f.o(); if (w !== "" && !o.some(x => x[0] === w)) o.push([w, w]); inp = `<select id="${id}">${o.map(([v, l]) => `<option value="${esc(v)}"${v === w ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`; }
+  else if (f.t === "area") inp = `<textarea id="${id}">${esc(w)}</textarea>`;
+  else if (f.t === "num") inp = `<input id="${id}" inputmode="decimal" value="${esc(w === "" ? "" : String(w).replace(".", ","))}">`;
+  else if (f.t === "akt") inp = `<div class="unit"><input id="${id}" inputmode="decimal" value="${esc(w === "" ? "" : String(w).replace(".", ","))}"><select id="${id}_u" title="Einheit"><option>GBq</option><option>Ci</option><option>TBq</option></select></div>`;
+  else inp = `<input id="${id}" type="${f.t || "text"}" value="${esc(w)}">`;
+  return `<label class="f${f.t === "area" ? " w" : ""}">${esc(f.l)}${inp}</label>`;
 }
-function leseFeld(f) {
-  const v = $("#f_" + f.k).value.trim();
-  if (f.t === "number") {
-    if (v === "") return null;
-    const n = Number(v.replace(/\./g, "").replace(",", "."));
-    if (isNaN(n)) throw new Error(`„${f.l}“ ist keine Zahl.`);
+function lese(f, root, pruefen = true) {
+  const v = $("#f_" + f.k, root).value.trim();
+  if (f.t === "num" || f.t === "akt") {
+    const n = parseZahl(v); if (n === null) return null; if (isNaN(n)) throw new Error(`„${f.l}“ ist keine gültige Zahl.`);
+    if (f.t === "akt") { const u = $("#f_" + f.k + "_u", root).value; return Math.round((u === "Ci" ? n * GBQ_CI : u === "TBq" ? n * 1000 : n) * 100) / 100; }
     return n;
   }
+  if (pruefen && f.req && !v) throw new Error(`Bitte „${f.l}“ ausfüllen.`);
   return v;
 }
 
-function bearbeiten(sammlung, index) {
-  const def = SAMMLUNGEN[sammlung], liste = S.daten[sammlung];
-  const neu = index == null;
-  const obj = neu ? {} : liste[index];
-  const form = $("#dlgForm");
-  form.innerHTML = `<h3>${esc(def.titel)} ${neu ? "anlegen" : "bearbeiten"}</h3>
-    <div class="grid">${def.felder.map(f => feldHtml(f, obj[f.k])).join("")}</div>
-    ${sammlung === "strahler" ? `<div class="calc" id="calc"></div>` : ""}
-    <div id="dlgErr" class="err"></div>
-    <div class="actions">
-      ${neu ? "" : `<button class="btn danger left" value="delete" formnovalidate>Löschen</button>`}
-      <button class="btn" value="cancel" formnovalidate>Abbrechen</button>
-      <button class="btn primary" value="ok">${neu ? "Anlegen" : "Übernehmen"}</button>
-    </div>`;
-  const dlg = $("#dlg");
-  const calc = () => {
-    if (sammlung !== "strahler") return;
-    try {
-      const tmp = {}; for (const f of def.felder) tmp[f.k] = leseFeld(f);
-      const h = aktivitaetGBq(tmp, heuteISO());
-      $("#calc").textContent = h == null ? "Aktivität heute: – (Eingang und Aktivität fehlen)" : `Aktivität heute: ${fmt(h)} GBq / ${fmt(h / GBQ_PRO_CI)} Ci`;
-    } catch { $("#calc").textContent = ""; }
-  };
-  form.oninput = calc; calc();
-  form.onsubmit = e => {
-    const action = e.submitter?.value;
-    if (action === "cancel") return;
-    if (action === "delete") {
-      if (!confirm(`${def.titel} wirklich löschen?`)) { e.preventDefault(); return; }
-      liste.splice(index, 1); geaendert(); return;
-    }
-    try {
-      const neuObj = { ...obj };
-      for (const f of def.felder) neuObj[f.k] = leseFeld(f);
-      if (def.prefix && !neuObj.id) neuObj.id = neueId(def.prefix);
-      if (neu) liste.push(neuObj); else liste[index] = neuObj;
-      geaendert();
-    } catch (err) { e.preventDefault(); $("#dlgErr").textContent = err.message; }
-  };
-  dlg.showModal();
+// ================= Änderungen =================
+function geaendert(text) { S.aend.push(text); render(); }
+function saveBar() {
+  const n = S.aend.length;
+  $("#savebar").classList.toggle("hidden", !n);
+  $("#saveCount").textContent = n === 1 ? "1 ungespeicherte Änderung" : `${n} ungespeicherte Änderungen`;
+  $("#saveList").textContent = [...S.aend].reverse().join(" · ");
+  $("#btnSave").disabled = S.quelle !== "github";
+  const st = $("#status");
+  st.className = "chip-status" + (n ? " dirty" : S.quelle !== "github" ? " local" : "");
+  st.textContent = n ? "Nicht gespeichert" : S.quelle === "github" ? "Alles gespeichert" : "Nur Ansicht";
 }
 
-function geaendert() { S.dirty = true; statusZeigen(); render(); }
+// ================= Navigation =================
+const NAV = [["uebersicht", "Übersicht", "home"], ["strahler", "Strahler", "atom"], ["pruefungen", "Prüfungen", "cal"], ["dosimeter", "Dosimeter", "badge"], ["einstellungen", "Einstellungen", "gear"]];
+const navHtml = () => { const ueber = termine().filter(t => monateBis(t.ym) < 0).length;
+  return NAV.map(([k, l, i]) => `<button class="navbtn${S.view === k ? " active" : ""}" data-act="nav" data-v="${k}">${ico(i)}<span>${l}</span>${k === "pruefungen" && ueber ? `<span class="badge bad" title="überfällig">${ueber}</span>` : ""}</button>`).join(""); };
 
-// ---------- Ansichten ----------
-const TABS = [["strahler", "Strahler"], ["summen", "Summen"], ["faellig", "Fällig"], ["pruefungen", "Geräteprüfung"], ["zubehoer", "Zubehör"], ["dosimeter", "Dosimeter"], ["einstellungen", "Einstellungen"]];
+// ================= Ansichten =================
+const seg = (name, werte, aktiv) => `<div class="seg">${werte.map(([v, l, tip]) => `<button class="${v === aktiv ? "on" : ""}" data-act="f" data-k="${name}" data-v="${esc(v)}"${tip ? ` title="${tip}"` : ""}>${l}</button>`).join("")}</div>`;
+const suche = ph => `<label class="search">${ico("search")}<input data-act="suche" type="search" placeholder="${ph}" value="${esc(S.f.suche)}"></label>`;
+const treffer = (o, keys) => { const q = S.f.suche.trim().toLowerCase(); return !q || keys.some(k => String(o[k] ?? "").toLowerCase().includes(q)); };
+const standortSeg = () => seg("standort", [["", "Alle Standorte"], ...D().standorte.map(s => [s, ort(s)])], S.f.standort);
 
-function filterLeiste(mitStandort = true) {
-  return `<div class="toolbar">
-    ${mitStandort ? `<select data-filter="standort"><option value="">Alle Standorte</option>${S.daten.standorte.map(s => `<option${S.filter.standort === s ? " selected" : ""}>${esc(s)}</option>`).join("")}</select>` : ""}
-    <input data-filter="suche" type="search" placeholder="Suchen…" value="${esc(S.filter.suche)}" class="grow">
-  </div>`;
+function duePill(ym, d) {
+  const lbl = d?.lbl ? `<span class="lbl">${d.lbl}</span>` : "";
+  const btn = d?.coll ? `<button class="done" title="Prüfung erledigt – nächsten Termin eintragen" data-act="erledigt" data-coll="${d.coll}" data-i="${d.i}" data-feld="${d.feld}" data-n="${d.n}">${ico("check")}erledigt</button>` : "";
+  if (!ym) return `<span class="due none">${lbl}kein Termin</span>`;
+  return `<span class="due ${dueKlasse(ym)}${btn ? "" : " plain"}">${lbl}${fmtMonat(ym)}${btn}</span>`;
 }
-const passt = (o, felder) => {
-  if (S.filter.standort && o.standort && o.standort !== S.filter.standort) return false;
-  const q = S.filter.suche.toLowerCase();
-  return !q || felder.some(k => String(o[k] ?? "").toLowerCase().includes(q));
-};
 
-function tabelle(sammlung, spalten, opts = {}) {
-  const liste = S.daten[sammlung];
-  const idx = liste.map((o, i) => i).filter(i => !opts.filter || opts.filter(liste[i]));
-  if (opts.sort) idx.sort((a, b) => opts.sort(liste[a], liste[b]));
-  let gruppe = null;
-  const zeilen = idx.map(i => {
-    const o = liste[i]; let g = "";
-    if (opts.gruppe) { const gv = opts.gruppe(o); if (gv !== gruppe) { gruppe = gv; g = `<tr class="group"><td colspan="${spalten.length}">${esc(gv)}</td></tr>`; } }
-    return g + `<tr class="click" data-edit="${sammlung}" data-i="${i}">${spalten.map(c => `<td class="${c.num ? "num" : ""}">${c.html ? c.html(o) : esc(o[c.k])}</td>`).join("")}</tr>`;
-  }).join("");
-  return `<div class="tablewrap"><table><thead><tr>${spalten.map(c => `<th class="${c.num ? "num" : ""}">${esc(c.l)}</th>`).join("")}</tr></thead>
-    <tbody>${zeilen || `<tr><td colspan="${spalten.length}" class="muted">Keine Einträge</td></tr>`}</tbody></table></div>`;
+function nkZeile(n, wert, max, anzahl, maxAnz, nks = 3) {
+  const q = quote(wert, max);
+  const cnt = maxAnz == null ? "" : anzahl > maxAnz ? "over" : anzahl === maxAnz ? "full" : "";
+  return `<div class="nkrow">${nkBadge(n)}<div><div class="vals"><b class="num">${fmt(wert, nks)} TBq</b><span class="muted num">${max != null ? `von ${fmtMax(max)} TBq · ${fmt(q * 100, 0)} %` : "kein Grenzwert"}</span></div>
+    <div class="bar ${stufe(q)}"><i style="width:${Math.min(100, (q || 0) * 100)}%"></i></div></div>
+    <div class="cnt ${cnt} num">${anzahl}${maxAnz != null ? ` / ${maxAnz}` : ""}<small>Strahler</small></div></div>`;
 }
-const neuBtn = (sammlung, text) => `<button class="btn primary" data-new="${sammlung}">+ ${esc(text)}</button>`;
 
-const VIEWS = {
+const V = {
+  uebersicht() {
+    const tag = stichtag(), fik = S.f.stichtag === "fiktiv";
+    const t = termine(), ueber = t.filter(x => monateBis(x.ym) < 0), bald = t.filter(x => { const m = monateBis(x.ym); return m >= 0 && m <= 2; });
+    const mitQuelle = D().strahler.filter(s => aktGBq(s, tag) != null).length;
+    const gesTBq = D().strahler.reduce((a, s) => a + (aktGBq(s, tag) || 0), 0) / 1000;
+    const nuklide = D().nuklide.map(n => n.name);
+    const karte = st => {
+      const zeilen = nuklide.filter(n => D().strahler.some(s => s.standort === st && s.nuklid === n) || genehmigung(st, n))
+        .map(n => { const s = summe(st, n, tag), g = genehmigung(st, n) || {}; return nkZeile(n, s.aktTBq, g.maxTBq, s.anzahl, g.maxAnzahl); }).join("");
+      const sum = D().strahler.filter(s => s.standort === st).reduce((a, s) => a + (aktGBq(s, tag) || 0), 0) / 1000;
+      return `<div class="card loc"><div class="card-h"><h3>${esc(ort(st))}</h3><span class="muted num" style="font-size:13px">${fmt(sum, 3)} TBq</span><span class="sp"></span>
+        <button class="btn ghost sm" data-act="zuStrahler" data-v="${esc(st)}">Strahler ${ico("chev")}</button></div><div class="card-b">${zeilen || `<p class="hint">Keine Strahler</p>`}</div></div>`;
+    };
+    const gesamt = nuklide.filter(n => genehmigung("Gesamt", n)).map(n => { const s = summe("Gesamt", n, tag), g = genehmigung("Gesamt", n); return nkZeile(n, s.liefTBq, g.maxTBq, s.anzahl, g.maxAnzahl, 2); }).join("");
+    const naechste = [...ueber, ...bald].slice(0, 7);
+    return `<div class="pagehead"><div><h2>Übersicht</h2><p>${fik ? `Planungsstand zum ${fmtDatum(D().fiktivesDatum)}` : `Stand heute, ${fmtDatum(heuteISO())}`}</p></div><span class="sp"></span>
+        ${D().fiktivesDatum ? seg("stichtag", [["heute", "Heute"], ["fiktiv", `Fiktives Datum ${fmtDatum(D().fiktivesDatum)}`, "Planungsrechnung – das Datum stellst du unter Einstellungen ein"]], S.f.stichtag) : ""}</div>
+      <div class="kpis">
+        <button class="card kpi" data-act="nav" data-v="strahler"><div class="v num">${fmt(gesTBq, 2)} <span style="font-size:15px;font-weight:600">TBq</span></div><div class="l">${fik ? "Aktivität am Stichtag" : "Aktivität heute"} · ${mitQuelle} Strahler</div></button>
+        <button class="card kpi ${ueber.length ? "bad" : ""}" data-act="zuPruef" data-v="ueber"><div class="v num">${ueber.length}</div><div class="l">Prüfungen überfällig</div></button>
+        <button class="card kpi ${bald.length ? "warn" : ""}" data-act="zuPruef" data-v="bald"><div class="v num">${bald.length}</div><div class="l">Prüfungen in den nächsten 3 Monaten</div></button>
+        <button class="card kpi ${dosiBald().length ? "warn" : ""}" data-act="nav" data-v="dosimeter"><div class="v num">${dosiBald().length}</div><div class="l">Dosimeter laufen bald ab</div></button>
+      </div>
+      <div class="section-t">Aktivität und Auslastung je Standort</div>
+      <div class="grid-cards">${D().standorte.map(karte).join("")}</div>
+      <div class="grid-cards" style="margin-top:16px">
+        ${gesamt ? `<div class="card loc"><div class="card-h"><h3>Gesamtgenehmigung</h3><span class="sp"></span><span class="hint" title="Summe der Aktivitäten bei Lieferung – so zählt der Genehmigungsbescheid">nach Lieferaktivität</span></div><div class="card-b">${gesamt}</div></div>` : ""}
+        <div class="card"><div class="card-h"><h3>Als Nächstes fällig</h3><span class="sp"></span><button class="btn ghost sm" data-act="zuPruef" data-v="alle">Alle Prüfungen ${ico("chev")}</button></div>
+          <ul class="list">${naechste.map(x => `<li class="row plain" data-act="edit" data-coll="${x.coll}" data-i="${x.i}"><div class="main"><div class="t">${esc(x.name)}</div><div class="s">${esc(x.art)} · ${esc(ort(x.st))}</div></div>
+            <div class="act">${duePill(x.ym, x)}</div></li>`).join("") || `<li class="empty">Nichts fällig.</li>`}</ul></div>
+      </div>`;
+  },
+
   strahler() {
-    const heute = heuteISO(), fik = S.daten.fiktivesDatum;
-    const ordS = S.daten.standorte;
-    return `<div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Strahler</h2>${neuBtn("strahler", "Strahler")}</div>
-      ${filterLeiste()}
-      ${tabelle("strahler", [
-        { l: "Standort", k: "standort" }, { l: "Gerätenummer", k: "geraetenummer" }, { l: "Gerät", k: "geraet" }, { l: "Nuklid", k: "nuklid" },
-        { l: "heute (GBq)", num: 1, html: s => fmt(aktivitaetGBq(s, heute)) },
-        { l: "heute (Ci)", num: 1, html: s => { const a = aktivitaetGBq(s, heute); return a == null ? "" : fmt(a / GBQ_PRO_CI); } },
-        { l: `fiktiv ${fmtDatum(fik)} (GBq)`, num: 1, html: s => fmt(aktivitaetGBq(s, fik)) },
-        { l: "Eingang", html: s => fmtDatum(s.eingang) }, { l: "bei Eingang (GBq)", num: 1, html: s => fmt(s.aktivitaetEingangGBq) },
-        { l: "Strahler/HRQ-Nr.", k: "strahlerNr" }, { l: "Halter-Nr.", k: "halterNr" }, { l: "Kapsel Zul.", k: "kapselZul" }, { l: "Versandstück", k: "versandZul" }, { l: "Bemerkung", k: "bemerkung" },
-      ], { filter: s => passt(s, ["geraetenummer", "geraet", "nuklid", "strahlerNr", "halterNr", "bemerkung"]),
-           sort: (a, b) => ordS.indexOf(a.standort) - ordS.indexOf(b.standort) })}
-      <p class="hint">Zeile anklicken zum Bearbeiten. Aktivität = Eingangsaktivität × e^(−ln2/HWZ × Tage seit Eingang); 1 Ci = 37 GBq.</p></div>`;
-  },
-  summen() {
-    const rows = summen();
-    const meter = r => { if (r.auslastung == null) return ""; const p = r.auslastung; const c = p > 1 ? "bad" : p > 0.8 ? "warn" : ""; return `<div class="meter ${c}"><span style="width:${Math.min(100, p * 100)}%"></span></div>`; };
-    const anzahlPill = r => r.maxAnzahl == null ? r.anzahl : `<span class="pill ${r.anzahl > r.maxAnzahl ? "bad" : r.anzahl === r.maxAnzahl ? "warn" : "ok"}">${r.anzahl} / ${r.maxAnzahl}</span>`;
-    let gruppe = null;
-    const body = rows.map(r => {
-      const g = r.standort !== gruppe ? (gruppe = r.standort, `<tr class="group"><td colspan="10">${esc(r.standort)}</td></tr>`) : "";
-      const gi = S.daten.genehmigungen.findIndex(x => x.standort === r.standort && x.nuklid === r.nuklid);
-      return g + `<tr class="${gi >= 0 ? "click" : ""}" ${gi >= 0 ? `data-edit="genehmigungen" data-i="${gi}"` : ""}>
-        <td>${esc(r.nuklid)}</td><td class="num">${fmt(r.aktTBq, 3)}</td><td class="num">${fmt(r.fikTBq, 3)}</td><td class="num">${fmt(r.liefTBq, 3)}</td>
-        <td class="num">${r.maxTBq == null ? `<span class="pill warn">keine Genehmigung</span>` : fmt(r.maxTBq, 3)}</td>
-        <td class="num">${r.auslastung == null ? "" : fmt(r.auslastung * 100, 0) + " %"}</td><td>${meter(r)}</td>
-        <td class="num">${r.auslastungFik == null ? "" : fmt(r.auslastungFik * 100, 0) + " %"}</td>
-        <td class="num">${r.auslastungLief == null ? "" : `<span class="pill ${r.auslastungLief > 1 ? "bad" : r.auslastungLief > 0.8 ? "warn" : "ok"}">${fmt(r.auslastungLief * 100, 0)} %</span>`}</td><td>${anzahlPill(r)}</td></tr>`;
+    const tag = stichtag();
+    const liste = D().strahler.map((s, i) => ({ s, i })).filter(({ s }) => (!S.f.standort || s.standort === S.f.standort) && (!S.f.nuklid || s.nuklid === S.f.nuklid) && treffer(s, ["geraetenummer", "geraet", "nuklid", "strahlerNr", "halterNr", "bemerkung"]));
+    const kopf = `<div class="pagehead"><div><h2>Strahler</h2><p>Zum Bearbeiten oder für einen Quellentausch einen Strahler anklicken.</p></div><span class="sp"></span>
+      <button class="btn primary" data-act="neu" data-coll="strahler">${ico("plus")} Strahler anlegen</button></div>
+      <div class="filters">${suche("Gerätenummer, Typ, Strahler-Nr. …")}${standortSeg()}${seg("nuklid", [["", "Alle Nuklide"], ...D().nuklide.map(n => [n.name, n.name])], S.f.nuklid)}
+      <span style="flex:1"></span>${seg("strahlerModus", [["liste", ico("list") + "Liste"], ["tabelle", ico("table") + "Tabelle"]], S.f.strahlerModus)}</div>`;
+    if (S.f.strahlerModus === "tabelle") {
+      const fk = D().fiktivesDatum;
+      return kopf + `<div class="card tablewrap"><table class="data"><thead><tr><th>Standort</th><th>Gerätenummer</th><th>Gerät</th><th>Nuklid</th><th class="r">heute TBq</th><th class="r">heute Ci</th>${fk ? `<th class="r">TBq am ${fmtDatum(fk)}</th>` : ""}<th>Eingang</th><th class="r">Eingang GBq</th><th>Strahler-Nr.</th><th>Halter-Nr.</th><th>Kapsel Zul.</th><th>Versandstück</th><th>Bemerkung</th></tr></thead><tbody>
+        ${liste.map(({ s, i }) => { const a = aktGBq(s, heuteISO()); return `<tr data-act="edit" data-coll="strahler" data-i="${i}"><td>${esc(ort(s.standort))}</td><td><b>${esc(s.geraetenummer)}</b></td><td>${esc(s.geraet)}</td><td>${esc(s.nuklid)}</td>
+          <td class="r num">${a == null ? "–" : fmt(a / 1000, 3)}</td><td class="r num">${a == null ? "–" : fmt(a / GBQ_CI)}</td>${fk ? `<td class="r num">${fmt((aktGBq(s, fk) ?? NaN) / 1000, 3)}</td>` : ""}
+          <td>${fmtDatum(s.eingang)}</td><td class="r num">${fmt(s.aktivitaetEingangGBq)}</td><td>${esc(s.strahlerNr)}</td><td>${esc(s.halterNr)}</td><td>${esc(s.kapselZul)}</td><td>${esc(s.versandZul)}</td><td>${esc(s.bemerkung)}</td></tr>`; }).join("")}
+        </tbody></table></div>`;
+    }
+    const gruppen = D().standorte.filter(st => !S.f.standort || st === S.f.standort).map(st => {
+      const l = liste.filter(x => x.s.standort === st); if (!l.length) return "";
+      const sum = l.reduce((a, { s }) => a + (aktGBq(s, tag) || 0), 0) / 1000;
+      return `<div class="section-t">${esc(ort(st))} <span class="badge">${l.length}</span><span class="sp"></span><span class="tot num">${fmt(sum, 3)} TBq</span></div>
+        <div class="card"><ul class="list">${l.map(({ s, i }) => {
+          const a = aktGBq(s, tag), rest = a != null && s.aktivitaetEingangGBq ? a / s.aktivitaetEingangGBq : null;
+          return `<li class="row${a == null ? " dim" : ""}" data-act="edit" data-coll="strahler" data-i="${i}">${nkBadge(s.nuklid)}
+            <div class="main"><div class="t">${esc(s.geraetenummer)}</div><div class="s">${esc(s.geraet)}${s.strahlerNr ? ` · ${esc(s.strahlerNr)}` : ""}${s.eingang ? ` · Eingang ${fmtDatum(s.eingang)} (vor ${tage(s.eingang, heuteISO())} Tagen)` : ""}</div></div>
+            <div class="act">${a == null ? `<div class="small">keine Quelle eingetragen</div>` : `<div class="big num">${fmt(a / 1000, 3)} <span class="small">TBq</span> <span class="small num" style="margin-left:6px">${fmt(a / GBQ_CI)} Ci</span></div>
+              <div class="bar thin nk" style="--c:var(${nkVar(s.nuklid)});width:140px;margin:5px 0 0 auto" title="${fmt(rest * 100, 0)} % der Lieferaktivität übrig"><i style="width:${(rest || 0) * 100}%"></i></div>`}</div></li>`;
+        }).join("")}</ul></div>`;
     }).join("");
-    return `<div class="card"><h2>Summen je Standort und Nuklid</h2>
-      <div class="tablewrap"><table><thead><tr><th>Nuklid</th><th class="num">aktuell (TBq)</th><th class="num">fiktiv ${fmtDatum(S.daten.fiktivesDatum)} (TBq)</th><th class="num">Lieferaktivität (TBq)</th><th class="num">max. möglich (TBq)</th><th class="num">Auslastung</th><th></th><th class="num">Auslastung fiktiv</th><th class="num">Auslastung Lieferung</th><th>Anzahl / max.</th></tr></thead><tbody>${body}</tbody></table></div>
-      <p class="hint">„Lieferaktivität“ = Summe der Aktivitäten bei Eingang (ohne Abklingen) – so wird die Gesamtaktivität laut Genehmigungsbescheid gezählt. Beim Quellentausch kommt bis zur Rückgabe die Restaktivität der alten Quelle hinzu.<br>Genehmigungswerte und fiktives Datum änderst du unter „Einstellungen“ oder per Klick auf die Zeile.</p></div>`;
+    return kopf + (gruppen || `<div class="card empty">Keine Strahler gefunden.</div>`);
   },
-  faellig() {
-    const eintraege = [];
-    const add = (art, name, standort, ym, sammlung, i, inaktiv) => { if (ym && !inaktiv) eintraege.push({ art, name, standort, ym, sammlung, i }); };
-    S.daten.inspektionGeraete.forEach((g, i) => { add("1-Jahres-Prüfung", g.geraet, g.standort, g.pruefung1J, "inspektionGeraete", i, istInaktiv(g.status)); add("3-Jahres-Prüfung", g.geraet, g.standort, g.pruefung3J, "inspektionGeraete", i, istInaktiv(g.status)); });
-    S.daten.roehren.forEach((r, i) => add("5-Jahres-Prüfung Röhre", r.geraet, r.standort, r.pruefung5J, "roehren", i));
-    S.daten.zubehoer.forEach((z, i) => add(z.kategorie, z.bezeichnung + (z.info ? ` (${z.info})` : ""), z.standort, z.naechstePruefung, "zubehoer", i));
-    S.daten.personendosimeter.forEach((d, i) => add("Personendosimeter", `${d.geraet} ${d.nr} – ${d.nutzer}`, "", d.bis, "personendosimeter", i));
-    S.daten.ortsdosimeter.forEach((d, i) => add("Ortsdosimeter", `${d.geraet} ${d.nr}`, d.standort, d.bis, "ortsdosimeter", i));
-    const bis = 3;
-    const liste = eintraege.filter(e => faelligkeit(e.ym) <= bis).filter(e => passt(e, ["art", "name"])).sort((a, b) => a.ym.localeCompare(b.ym));
-    const ueber = liste.filter(e => faelligkeit(e.ym) < 0).length;
-    return `<div class="kpis"><div class="kpi"><b style="color:var(--bad)">${ueber}</b><span>überfällig</span></div>
-      <div class="kpi"><b style="color:var(--warn)">${liste.length - ueber}</b><span>fällig in den nächsten ${bis} Monaten</span></div></div>
-      <div class="card"><h2>Überfällig und bald fällig</h2>${filterLeiste()}
-      <div class="tablewrap"><table><thead><tr><th>fällig</th><th>Art</th><th>Gegenstand</th><th>Standort</th></tr></thead><tbody>
-      ${liste.map(e => `<tr class="click" data-edit="${e.sammlung}" data-i="${e.i}"><td>${faelligPill(e.ym)}</td><td>${esc(e.art)}</td><td>${esc(e.name)}</td><td>${esc(e.standort)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nichts fällig</td></tr>`}
-      </tbody></table></div><p class="hint">Stillgelegte und leere Geräte sind ausgeblendet. Einträge ohne Prüftermin erscheinen hier nicht.</p></div>`;
-  },
+
   pruefungen() {
-    const ordS = S.daten.standorte;
-    return `<div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Geräteprüfung (Strahlengeräte)</h2>${neuBtn("inspektionGeraete", "Gerät")}</div>
-      ${filterLeiste()}
-      ${tabelle("inspektionGeraete", [
-        { l: "Gerät", k: "geraet" }, { l: "Standort", k: "standort" },
-        { l: "1-Jahres", html: g => faelligPill(g.pruefung1J, istInaktiv(g.status)) }, { l: "3-Jahres", html: g => faelligPill(g.pruefung3J, istInaktiv(g.status)) },
-        { l: "Status", html: g => g.status ? `<span class="pill muted">${esc(g.status)}</span>` : "" }, { l: "Bemerkung", k: "bemerkung" },
-      ], { filter: g => passt(g, ["geraet", "status", "bemerkung"]), sort: (a, b) => istInaktiv(a.status) - istInaktiv(b.status) || ordS.indexOf(a.standort) - ordS.indexOf(b.standort) })}</div>
-      <div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Röntgenröhren</h2>${neuBtn("roehren", "Röhre")}</div>
-      ${tabelle("roehren", [{ l: "Röhre", k: "geraet" }, { l: "Standort", k: "standort" }, { l: "5-Jahres", html: r => faelligPill(r.pruefung5J) }, { l: "Bemerkung", k: "bemerkung" }],
-        { filter: r => passt(r, ["geraet", "bemerkung"]) })}</div>`;
+    const tab = S.f.pruefTab, ff = S.f.faellig;
+    const pass = ym => ff === "alle" || (ym && (ff === "ueber" ? monateBis(ym) < 0 : monateBis(ym) >= 0 && monateBis(ym) <= 2));
+    const stf = o => !S.f.standort || o.standort === S.f.standort;
+    const zaehl = { geraete: 0, roehren: 0, zubehoer: 0 };
+    termine().filter(x => monateBis(x.ym) < 0).forEach(x => zaehl[{ inspektionGeraete: "geraete", roehren: "roehren", zubehoer: "zubehoer" }[x.coll]]++);
+    const tabL = (k, l) => [k, l + (zaehl[k] ? ` <span class="badge bad">${zaehl[k]}</span>` : "")];
+    let inhalt = "";
+    if (tab === "geraete") {
+      const l = D().inspektionGeraete.map((o, i) => ({ o, i })).filter(({ o }) => stf(o) && treffer(o, ["geraet", "status", "bemerkung"]) && (ff === "alle" || (!inaktiv(o.status) && (pass(o.pruefung1J) || pass(o.pruefung3J)))))
+        .sort((a, b) => inaktiv(a.o.status) - inaktiv(b.o.status));
+      inhalt = `<div class="card"><ul class="list">${l.map(({ o, i }) => `<li class="row plain${inaktiv(o.status) ? " dim" : ""}" data-act="edit" data-coll="inspektionGeraete" data-i="${i}">
+        <div class="main"><div class="t">${esc(o.geraet)} ${o.status ? `<span class="badge">${esc(o.status)}</span>` : ""}</div><div class="s">${esc(ort(o.standort))}${o.bemerkung ? " · " + esc(o.bemerkung) : ""}</div></div>
+        <div class="act duepills">${inaktiv(o.status) ? `<span class="hint">keine Prüfung nötig</span>` : duePill(o.pruefung1J, { lbl: "1-Jahres", coll: "inspektionGeraete", i, feld: "pruefung1J", n: 12 }) + duePill(o.pruefung3J, { lbl: "3-Jahres", coll: "inspektionGeraete", i, feld: "pruefung3J", n: 36 })}</div></li>`).join("") || `<li class="empty">Keine Einträge</li>`}</ul></div>`;
+    } else if (tab === "roehren") {
+      const l = D().roehren.map((o, i) => ({ o, i })).filter(({ o }) => stf(o) && treffer(o, ["geraet", "bemerkung"]) && pass(o.pruefung5J));
+      inhalt = `<div class="card"><ul class="list">${l.map(({ o, i }) => `<li class="row plain" data-act="edit" data-coll="roehren" data-i="${i}"><div class="main"><div class="t">${esc(o.geraet)}</div><div class="s">${esc(ort(o.standort))}</div></div>
+        <div class="act duepills">${duePill(o.pruefung5J, { lbl: "5-Jahres", coll: "roehren", i, feld: "pruefung5J", n: 60 })}</div></li>`).join("") || `<li class="empty">Keine Einträge</li>`}</ul></div>`;
+    } else {
+      inhalt = KATEGORIEN.map(k => {
+        const l = D().zubehoer.map((o, i) => ({ o, i })).filter(({ o }) => o.kategorie === k && stf(o) && treffer(o, ["bezeichnung", "info", "bemerkung"]) && pass(o.naechstePruefung))
+          .sort((a, b) => (a.o.naechstePruefung || "9999").localeCompare(b.o.naechstePruefung || "9999"));
+        if (!l.length) return "";
+        return `<div class="section-t">${esc(k)} <span class="badge">${l.length}</span></div><div class="card"><ul class="list">${l.map(({ o, i }) => `<li class="row plain" data-act="edit" data-coll="zubehoer" data-i="${i}">
+          <div class="main"><div class="t">${esc(o.bezeichnung)}</div><div class="s">${[o.info, ort(o.standort)].filter(Boolean).map(esc).join(" · ")}</div></div>
+          <div class="act duepills">${duePill(o.naechstePruefung, { coll: "zubehoer", i, feld: "naechstePruefung", n: 12 })}</div></li>`).join("")}</ul></div>`;
+      }).join("") || `<div class="card empty">Keine Einträge</div>`;
+    }
+    const neu = { geraete: ["inspektionGeraete", "Gerät anlegen"], roehren: ["roehren", "Röhre anlegen"], zubehoer: ["zubehoer", "Zubehör anlegen"] }[tab];
+    return `<div class="pagehead"><div><h2>Prüfungen</h2><p>Nach einer Prüfung auf „erledigt“ klicken – der nächste Termin wird vorgeschlagen.</p></div><span class="sp"></span>
+        <button class="btn primary" data-act="neu" data-coll="${neu[0]}">${ico("plus")} ${neu[1]}</button></div>
+      <div class="filters">${seg("pruefTab", [tabL("geraete", "Strahlengeräte"), tabL("roehren", "Röntgenröhren"), tabL("zubehoer", "Zubehör")], tab)}</div>
+      <div class="filters">${suche("Suchen …")}${seg("faellig", [["alle", "Alle"], ["ueber", "Überfällig"], ["bald", "Nächste 3 Monate"]], ff)}${standortSeg()}</div>${inhalt}`;
   },
-  zubehoer() {
-    const kats = SAMMLUNGEN.zubehoer.felder.find(f => f.k === "kategorie").o();
-    const ordS = S.daten.standorte;
-    return `<div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Zubehör</h2>${neuBtn("zubehoer", "Zubehör")}</div>
-      ${filterLeiste()}
-      ${tabelle("zubehoer", [{ l: "Bezeichnung", k: "bezeichnung" }, { l: "Länge / Typ", k: "info" }, { l: "Standort", k: "standort" }, { l: "nächste Prüfung", html: z => faelligPill(z.naechstePruefung) }, { l: "Bemerkung", k: "bemerkung" }],
-        { filter: z => passt(z, ["bezeichnung", "info", "kategorie", "bemerkung"]), gruppe: z => z.kategorie,
-          sort: (a, b) => kats.indexOf(a.kategorie) - kats.indexOf(b.kategorie) || ordS.indexOf(a.standort) - ordS.indexOf(b.standort) })}</div>`;
-  },
+
   dosimeter() {
-    return `<div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Personendosimeter</h2>${neuBtn("personendosimeter", "Dosimeter")}</div>
-      ${filterLeiste(false)}
-      ${tabelle("personendosimeter", [{ l: "Gerät", k: "geraet" }, { l: "Nr.", k: "nr" }, { l: "Nutzer", k: "nutzer" }, { l: "gültig bis", html: d => faelligPill(d.bis) }, { l: "Bemerkung", k: "bemerkung" }],
-        { filter: d => passt(d, ["geraet", "nr", "nutzer", "bemerkung"]) })}</div>
-      <div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Ortsdosimeter</h2>${neuBtn("ortsdosimeter", "Dosimeter")}</div>
-      ${tabelle("ortsdosimeter", [{ l: "Gerät", k: "geraet" }, { l: "Nr.", k: "nr" }, { l: "Standort", k: "standort" }, { l: "gültig bis", html: d => faelligPill(d.bis) }, { l: "Bemerkung", k: "bemerkung" }],
-        { filter: d => passt({ ...d, standort: "" }, ["geraet", "nr", "standort", "bemerkung"]) })}</div>`;
+    const liste = (coll, text) => {
+      const l = D()[coll].map((o, i) => ({ o, i })).filter(({ o }) => treffer(o, ["nutzer", "nr", "geraet", "standort", "bemerkung"]));
+      return `<div class="card"><ul class="list">${l.map(({ o, i }) => `<li class="row plain" data-act="edit" data-coll="${coll}" data-i="${i}">
+        <div class="main"><div class="t">${esc(text(o)[0])}</div><div class="s">${esc(text(o)[1])}</div></div><div class="act">${o.bis ? `<span class="due ${dueKlasse(o.bis)} plain"><span class="lbl">gültig bis</span>${fmtMonat(o.bis)}</span>` : ""}</div></li>`).join("") || `<li class="empty">Keine Einträge</li>`}</ul></div>`;
+    };
+    return `<div class="pagehead"><div><h2>Dosimeter</h2><p>${D().personendosimeter.length} Personen- und ${D().ortsdosimeter.length} Ortsdosimeter</p></div></div>
+      <div class="filters">${suche("Name, Nummer …")}</div>
+      <div class="section-t">Personendosimeter<span class="sp"></span><button class="btn sm" data-act="neu" data-coll="personendosimeter">${ico("plus")} Dosimeter anlegen</button></div>
+      ${liste("personendosimeter", o => [o.nutzer || "–", [o.geraet, o.nr, o.bemerkung].filter(Boolean).join(" · ")])}
+      <div class="section-t">Ortsdosimeter<span class="sp"></span><button class="btn sm" data-act="neu" data-coll="ortsdosimeter">${ico("plus")} Dosimeter anlegen</button></div>
+      ${liste("ortsdosimeter", o => [`${o.geraet} ${o.nr}`, [o.standort, o.bemerkung].filter(Boolean).join(" · ")])}`;
   },
+
   einstellungen() {
-    return `<div class="card"><h2>Allgemein</h2><div class="grid">
-        <label class="field">Fiktives Datum (für Planungsrechnung)<input type="date" id="setFik" value="${esc(S.daten.fiktivesDatum)}"></label>
-        <label class="field">Standorte (durch Komma getrennt)<input id="setStandorte" value="${esc(S.daten.standorte.join(", "))}"></label>
-        <label class="field">Titel<input id="setTitel" value="${esc(S.daten.titel)}"></label>
-      </div></div>
-      <div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Nuklide</h2>${neuBtn("nuklide", "Nuklid")}</div>
-      ${tabelle("nuklide", [{ l: "Nuklid", k: "name" }, { l: "Halbwertszeit (Tage)", num: 1, html: n => fmt(n.hwzTage, 3) }])}</div>
-      <div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Genehmigungswerte</h2>${neuBtn("genehmigungen", "Wert")}</div>
-      ${tabelle("genehmigungen", [{ l: "Standort", k: "standort" }, { l: "Nuklid", k: "nuklid" }, { l: "max. möglich (TBq)", num: 1, html: g => fmt(g.maxTBq, 3) }, { l: "max. Anzahl", num: 1, html: g => g.maxAnzahl ?? "" }])}</div>`;
+    const inl = (attr, w) => `<input class="inl" ${attr} value="${esc(w ?? "")}">`;
+    const gen = [...D().standorte, "Gesamt"].map(st => {
+      const zeilen = D().genehmigungen.map((g, i) => ({ g, i })).filter(x => x.g.standort === st);
+      if (!zeilen.length) return "";
+      return `<tr><th colspan="4" style="padding-top:14px;color:var(--text)">${esc(st === "Gesamt" ? "Gesamtgenehmigung" : ort(st))}</th></tr>` + zeilen.map(({ g, i }) => `<tr><td style="width:70px">${nkBadge(g.nuklid)}</td>
+        <td>${inl(`data-set="gen" data-i="${i}" data-k="maxTBq" inputmode="decimal" placeholder="TBq"`, g.maxTBq == null ? "" : String(g.maxTBq).replace(".", ","))}</td>
+        <td>${inl(`data-set="gen" data-i="${i}" data-k="maxAnzahl" inputmode="numeric" placeholder="Anzahl"`, g.maxAnzahl ?? "")}</td>
+        <td style="width:40px"><button class="iconbtn" title="Wert entfernen" data-act="delGen" data-i="${i}">${ico("trash")}</button></td></tr>`).join("");
+    }).join("");
+    return `<div class="pagehead"><div><h2>Einstellungen</h2><p>Änderungen werden wie alles andere über „Speichern“ übernommen.</p></div></div>
+      <div class="settings-grid">
+        <div class="card"><div class="card-h"><h3>Genehmigungswerte</h3><span class="sp"></span><button class="btn sm" data-act="neu" data-coll="genehmigungen">${ico("plus")} Wert</button></div><div class="card-b">
+          <table class="formtable"><tr><th></th><th>max. Gesamtaktivität (TBq)</th><th>max. Anzahl</th><th></th></tr>${gen}</table></div></div>
+        <div style="display:grid;gap:16px">
+          <div class="card"><div class="card-h"><h3>Allgemein</h3></div><div class="card-b fgrid">
+            <label class="f w">Titel<input class="inl" data-set="titel" value="${esc(D().titel)}"></label>
+            <label class="f w">Fiktives Datum (Planungsrechnung)<input class="inl" type="date" data-set="fiktiv" value="${esc(D().fiktivesDatum || "")}"></label></div></div>
+          <div class="card"><div class="card-h"><h3>Standorte</h3><span class="sp"></span><button class="btn sm" data-act="neuStandort">${ico("plus")} Standort</button></div><div class="card-b">
+            <table class="formtable"><tr><th>Kürzel</th><th>Name (erscheint auch in der Mitarbeiter-Ansicht)</th></tr>${D().standorte.map(s => `<tr><td style="width:70px"><b>${esc(s)}</b></td><td>${inl(`data-set="ortname" data-v="${esc(s)}"`, ort(s))}</td></tr>`).join("")}</table></div></div>
+          <div class="card"><div class="card-h"><h3>Nuklide</h3><span class="sp"></span><button class="btn sm" data-act="neu" data-coll="nuklide">${ico("plus")} Nuklid</button></div><div class="card-b">
+            <table class="formtable"><tr><th></th><th>Halbwertszeit (Tage)</th></tr>${D().nuklide.map((n, i) => `<tr><td style="width:70px">${nkBadge(n.name)}</td><td>${inl(`data-set="hwz" data-i="${i}" inputmode="decimal"`, String(n.hwzTage).replace(".", ","))}</td></tr>`).join("")}</table></div></div>
+          <div class="card"><div class="card-h"><h3>Konto und Daten</h3></div><div class="card-b">
+            <p class="hint" style="margin-top:0">Verbunden mit <b>${esc(S.cfg?.repo || "–")}</b>, Branch <b>${esc(S.cfg?.branch || "–")}</b>.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="https://docs.google.com/spreadsheets/d/1rxVFfVCnQiK68emNGGetMzZOkWDFE7hiX-A7d2h8suw/edit#gid=286137539" target="_blank" rel="noopener">${ico("sheet")} Mitarbeiter-Ansicht öffnen</a>
+            <button class="btn" data-act="export">Daten herunterladen</button><button class="btn danger" data-act="logout">Abmelden</button></div></div></div>
+        </div>
+      </div>`;
   },
 };
 
+// ================= Bearbeiten (Seitenfenster) =================
+function oeffneEditor(coll, i) {
+  const def = COLL[coll], neu = i == null, istS = coll === "strahler";
+  const o = neu ? (istS && S.f.standort ? { standort: S.f.standort } : {}) : D()[coll][i];
+  const felder = def.gruppen.flatMap(g => g[1]);
+  const dr = $("#drawer");
+  dr.innerHTML = `<form id="edForm" novalidate style="display:contents">
+    <div class="dlg-h">${istS && !neu ? nkBadge(o.nuklid) : ""}<h3>${neu ? `${esc(def.t)} anlegen` : esc(def.name(o) || def.t)}</h3><button type="button" class="iconbtn" data-act="close" title="Schließen">${ico("x")}</button></div>
+    <div class="dlg-b">
+      ${istS ? `<div class="calcbox" id="calc"></div>` : ""}
+      ${istS && !neu ? `<button type="button" class="btn" style="width:100%;margin-bottom:20px" data-act="tausch" data-i="${i}">${ico("swap")} Quelle tauschen (neue Lieferung eintragen)</button>` : ""}
+      ${def.gruppen.map(([t, fs]) => `<fieldset class="fs"><legend>${esc(t)}</legend><div class="fgrid">${fs.map(f => feld(f, o[f.k])).join("")}</div></fieldset>`).join("")}
+      ${istS && o.historie?.length ? `<fieldset class="fs"><legend>Frühere Quellen</legend><ul class="list histo">${[...o.historie].reverse().map(h => `<li><span>${esc(h.strahlerNr || "ohne Nr.")}<br><span class="faint">Eingang ${fmtDatum(h.eingang) || "–"} · ersetzt am ${fmtDatum(h.getauschtAm)}</span></span><span class="num">${fmt(h.aktivitaetEingangGBq)} GBq</span></li>`).join("")}</ul></fieldset>` : ""}
+      <div id="edErr" class="err"></div>
+    </div>
+    <div class="dlg-f">${neu ? "" : `<button type="button" class="btn ghost danger" data-act="loeschen" data-coll="${coll}" data-i="${i}">${ico("trash")} Löschen</button>`}<span class="sp"></span>
+      <button type="button" class="btn" data-act="close">Abbrechen</button><button class="btn primary">${neu ? "Anlegen" : "Übernehmen"}</button></div></form>`;
+  const form = $("#edForm");
+  const calc = () => {
+    if (!istS) return;
+    try {
+      const tmp = { ...o }; for (const f of felder) tmp[f.k] = lese(f, form, false);
+      const a = aktGBq(tmp, heuteISO()), fd = D().fiktivesDatum, fk = fd ? aktGBq(tmp, fd) : null, rest = a != null && tmp.aktivitaetEingangGBq ? a / tmp.aktivitaetEingangGBq : null;
+      $("#calc").innerHTML = a == null ? `<div style="grid-column:1/-1" class="hint">Sobald Eingangsdatum und Aktivität eingetragen sind, siehst du hier die heutige Aktivität.</div>` :
+        `<div><div class="v num">${fmt(a / 1000, 3)}</div><div class="l">TBq heute</div></div><div><div class="v num">${fmt(a / GBQ_CI)}</div><div class="l">Ci heute</div></div>
+         <div><div class="v num">${fk == null ? "–" : fmt(fk / 1000, 3)}</div><div class="l">TBq am ${fd ? fmtDatum(fd) : "fiktiven Datum"}</div></div>
+         <div class="bar nk" style="--c:var(${nkVar(tmp.nuklid)})"><i style="width:${(rest || 0) * 100}%"></i></div><div class="l" style="grid-column:1/-1">noch ${fmt(rest * 100, 0)} % der Lieferaktivität</div>`;
+    } catch { }
+  };
+  form.addEventListener("input", calc); form.addEventListener("change", calc); calc();
+  form.onsubmit = e => {
+    e.preventDefault();
+    try {
+      const n = { ...o }; for (const f of felder) n[f.k] = lese(f, form);
+      if (def.p && !n.id) n.id = neueId(def.p);
+      if (neu) D()[coll].push(n); else D()[coll][i] = n;
+      dr.close(); geaendert(`${def.t} ${neu ? "angelegt" : "geändert"}: ${def.name(n)}`);
+    } catch (err) { $("#edErr").textContent = err.message; }
+  };
+  dr.showModal();
+  if (neu) setTimeout(() => form.querySelector(".dlg-b input, .dlg-b select")?.focus(), 50);
+}
+
+function modal(html, onOk) {
+  const m = $("#modal");
+  m.innerHTML = `<form id="mForm" novalidate>${html}</form>`;
+  $("#mForm").onsubmit = e => { e.preventDefault(); try { if (onOk($("#mForm")) !== false) m.close(); } catch (err) { $("#mErr").textContent = err.message; } };
+  m.showModal(); setTimeout(() => m.querySelector("input")?.focus(), 50);
+}
+const mKopf = (t, sub) => `<div class="dlg-h"><h3>${esc(t)}</h3><button type="button" class="iconbtn" data-act="mclose" title="Schließen">${ico("x")}</button></div>${sub ? `<div class="dlg-b" style="padding-bottom:0"><p class="hint" style="margin:0">${sub}</p></div>` : ""}`;
+const mFuss = (ok, gefahr) => `<div class="err" id="mErr" style="padding:0 20px"></div><div class="dlg-f"><span class="sp"></span><button type="button" class="btn" data-act="mclose">Abbrechen</button><button class="btn primary"${gefahr ? ' style="background:var(--bad);border-color:var(--bad)"' : ""}>${ok}</button></div>`;
+
+function quelleTauschen(i) {
+  const s = D().strahler[i];
+  const f = { k: "akt", l: "Aktivität bei Lieferung", t: "akt" };
+  modal(mKopf(`Quelle tauschen · ${s.geraetenummer}`, `Die bisherige Quelle${s.strahlerNr ? ` <b>${esc(s.strahlerNr)}</b>` : ""} wird im Verlauf unter „Frühere Quellen“ aufbewahrt.`) +
+    `<div class="dlg-b"><div class="fgrid">
+      <label class="f">Eingang am<input id="t_eingang" type="date" value="${heuteISO()}"></label>${feld(f, "")}
+      <label class="f">Neue Strahler/HRQ-Nr.<input id="t_nr"></label><label class="f">Strahlerhalter-Nr.<input id="t_halter" value="${esc(s.halterNr || "")}"></label>
+      <label class="f w">Kapsel Zul.-Nr.<input id="t_kapsel" value="${esc(s.kapselZul || "")}"></label></div></div>` + mFuss("Quelle tauschen"),
+    form => {
+      const akt = lese(f, form), eingang = $("#t_eingang", form).value;
+      if (!eingang) throw new Error("Bitte das Eingangsdatum angeben.");
+      if (!akt) throw new Error("Bitte die Aktivität der neuen Quelle angeben.");
+      const alt = { strahlerNr: s.strahlerNr, halterNr: s.halterNr, kapselZul: s.kapselZul, eingang: s.eingang, aktivitaetEingangGBq: s.aktivitaetEingangGBq, getauschtAm: eingang };
+      D().strahler[i] = { ...s, historie: [...(s.historie || []), ...(s.eingang || s.strahlerNr ? [alt] : [])], eingang, aktivitaetEingangGBq: akt,
+        strahlerNr: $("#t_nr", form).value.trim(), halterNr: $("#t_halter", form).value.trim(), kapselZul: $("#t_kapsel", form).value.trim() };
+      $("#drawer").close(); geaendert(`Quelle getauscht: ${s.geraetenummer} (${fmt(akt)} GBq)`);
+    });
+}
+
+function erledigt(coll, i, feldname, n) {
+  const o = D()[coll][i], name = COLL[coll].name(o);
+  const lbl = { pruefung1J: "1-Jahres-Prüfung", pruefung3J: "3-Jahres-Prüfung", pruefung5J: "5-Jahres-Prüfung", naechstePruefung: "Prüfung" }[feldname];
+  const jahre = n / 12;
+  modal(mKopf(`${lbl} erledigt`, `<b>${esc(name)}</b> · ${esc(ort(o.standort))} · bisher fällig ${fmtMonat(o[feldname], true) || "–"}`) +
+    `<div class="dlg-b"><label class="f">Nächster Termin<input id="m_next" type="month" value="${monatPlus(heuteYM(), +n)}"></label>
+     <p class="hint">Vorschlag: heute plus ${jahre === 1 ? "1 Jahr" : jahre + " Jahre"}. Du kannst den Monat anpassen.</p></div>` + mFuss("Eintragen"),
+    form => { const v = $("#m_next", form).value; if (!v) throw new Error("Bitte einen Monat wählen.");
+      D()[coll][i] = { ...o, [feldname]: v }; geaendert(`${lbl} erledigt: ${name}, nächster Termin ${fmtMonat(v)}`); });
+}
+
+// ================= Rendern =================
 function render() {
   if (!S.daten) return;
-  $("#titel").textContent = S.daten.titel || "Strahlerverwaltung";
-  $("#tabs").innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? "active" : ""}">${l}</button>`).join("");
-  const fokus = document.activeElement?.dataset?.filter;
-  $("#app").innerHTML = VIEWS[S.tab]();
-  if (fokus) { const el = $(`[data-filter="${fokus}"]`); if (el) { el.focus(); if (el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length); } }
+  $("#titel").textContent = D().titel || "Strahlerverwaltung";
+  $("#sidenav").innerHTML = navHtml();
+  const akt = document.activeElement, fokus = akt?.dataset?.act === "suche", pos = fokus ? akt.selectionStart : 0;
+  $("#main").innerHTML = V[S.view]();
+  if (fokus) { const el = $('[data-act="suche"]'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } }
+  saveBar();
 }
 
-function statusZeigen() {
-  const st = $("#status");
-  const q = S.quelle === "github" ? `${S.cfg.repo} (${S.cfg.branch})` : "lokale Datei – Speichern nicht möglich";
-  st.textContent = S.dirty ? "Ungespeicherte Änderungen" : q;
-  st.className = "status" + (S.dirty ? " dirty" : "");
-  $("#btnSave").disabled = !S.dirty || S.quelle !== "github";
-}
-
-// ---------- GitHub ----------
-function b64ToUtf8(b64) { const bin = atob(b64.replace(/\s/g, "")); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); }
-function utf8ToB64(str) { const bytes = new TextEncoder().encode(str); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(bin); }
+// ================= GitHub =================
+const b64dec = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, "")), c => c.charCodeAt(0)));
+const b64enc = s => { const by = new TextEncoder().encode(s); let bin = ""; for (let i = 0; i < by.length; i += 0x8000) bin += String.fromCharCode(...by.subarray(i, i + 0x8000)); return btoa(bin); };
 async function gh(method, url, body) {
-  const res = await fetch("https://api.github.com" + url, {
-    method, headers: { Authorization: "Bearer " + S.cfg.token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined, cache: "no-store",
-  });
+  const res = await fetch("https://api.github.com" + url, { method, cache: "no-store", body: body ? JSON.stringify(body) : undefined,
+    headers: { Authorization: "Bearer " + S.cfg.token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(body ? { "Content-Type": "application/json" } : {}) } });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const e = new Error(res.status === 401 ? "Token ungültig oder abgelaufen." : res.status === 404 ? "Repository oder Datei nicht gefunden (oder das Token hat keinen Zugriff darauf)." : res.status === 409 ? "Die Datei wurde inzwischen woanders geändert." : `GitHub-Fehler ${res.status}: ${data.message || ""}`);
-    e.status = res.status; throw e;
-  }
+  if (!res.ok) { const e = new Error(res.status === 401 ? "Das Token ist ungültig oder abgelaufen." : res.status === 404 ? "Repository oder Datei nicht gefunden – oder das Token hat keinen Zugriff darauf." : res.status === 409 ? "Die Daten wurden inzwischen an anderer Stelle geändert." : `GitHub meldet Fehler ${res.status}: ${data.message || ""}`); e.status = res.status; throw e; }
   return data;
 }
-const contentsUrl = () => `/repos/${S.cfg.repo}/contents/${S.cfg.path.split("/").map(encodeURIComponent).join("/")}`;
-async function laden() {
-  const d = await gh("GET", contentsUrl() + "?ref=" + encodeURIComponent(S.cfg.branch));
-  S.daten = JSON.parse(b64ToUtf8(d.content)); S.sha = d.sha; S.quelle = "github"; S.dirty = false;
-}
+const pfad = () => `/repos/${S.cfg.repo}/contents/${S.cfg.path.split("/").map(encodeURIComponent).join("/")}`;
+function normalisieren() { for (const k of ["nuklide", "genehmigungen", "standorte", "strahler", "personendosimeter", "ortsdosimeter", "inspektionGeraete", "roehren", "zubehoer"]) D()[k] ??= []; D().standortNamen ??= {}; }
+async function laden() { const d = await gh("GET", pfad() + "?ref=" + encodeURIComponent(S.cfg.branch)); S.daten = JSON.parse(b64dec(d.content)); S.sha = d.sha; S.quelle = "github"; S.aend = []; normalisieren(); }
 async function speichern() {
-  const msg = prompt("Kurze Beschreibung der Änderung (für den Verlauf):", "Daten aktualisiert");
-  if (msg === null) return;
-  $("#btnSave").disabled = true; $("#btnSave").textContent = "Speichere…";
+  const n = S.aend.length; if (!n) return;
+  const msg = n === 1 ? S.aend[0] : `${n} Änderungen: ${S.aend.slice(0, 4).join("; ")}${n > 4 ? " …" : ""}`;
+  const b = $("#btnSave"); b.disabled = true; b.textContent = "Speichere …";
   try {
-    const inhalt = JSON.stringify(S.daten, null, 2) + "\n";
-    const r = await gh("PUT", contentsUrl(), { message: msg || "Daten aktualisiert", content: utf8ToB64(inhalt), sha: S.sha, branch: S.cfg.branch });
-    S.sha = r.content.sha; S.dirty = false; toast("Gespeichert. Die Google-Sheets-Ansicht wird in 1–2 Minuten aktualisiert.");
-  } catch (e) {
-    alert("Speichern fehlgeschlagen: " + e.message + (e.status === 409 ? "\n\nLade die Seite neu (⋯ → Neu laden). Deine ungespeicherten Änderungen gehen dabei verloren – lade sie vorher ggf. als Datei herunter." : ""));
-  } finally { $("#btnSave").textContent = "Speichern"; statusZeigen(); }
+    const r = await gh("PUT", pfad(), { message: msg, content: b64enc(JSON.stringify(D(), null, 2) + "\n"), sha: S.sha, branch: S.cfg.branch });
+    S.sha = r.content.sha; S.aend = []; toast("Gespeichert. Die Mitarbeiter-Ansicht aktualisiert sich in etwa einer Minute.");
+  } catch (e) { alert("Speichern fehlgeschlagen: " + e.message + (e.status === 409 ? "\n\nLade deine Daten unter Einstellungen herunter, verwirf dann die Änderungen und trage sie erneut ein." : "")); }
+  finally { b.textContent = "Speichern"; render(); }
 }
-
-function appZeigen() {
-  $("#login").classList.add("hidden"); $("#app").classList.remove("hidden"); $("#tabs").classList.remove("hidden");
-  $("#btnSave").classList.remove("hidden"); $("#btnMenu").classList.remove("hidden");
-  for (const k of ["nuklide", "genehmigungen", "standorte", "strahler", "personendosimeter", "ortsdosimeter", "inspektionGeraete", "roehren", "zubehoer"]) S.daten[k] ??= [];
-  statusZeigen(); render();
+async function verwerfen() {
+  if (S.quelle === "github") { try { await laden(); render(); toast("Änderungen verworfen."); } catch (e) { alert(e.message); } }
+  else { S.aend = []; render(); }
 }
-async function verbinden() {
+async function anmelden() {
   $("#loginErr").textContent = "";
-  S.token = $("#inToken").value.trim();
-  S.cfg = cfg();
-  if (!S.cfg.token) { $("#loginErr").textContent = "Bitte ein Token eingeben."; return; }
-  $("#btnLogin").disabled = true;
+  S.cfg = { token: $("#inToken").value.trim(), repo: $("#inRepo").value.trim(), branch: $("#inBranch").value.trim() || "main", path: $("#inPath").value.trim() };
+  if (!S.cfg.token) { $("#loginErr").textContent = "Bitte das Token eingeben."; return; }
+  const b = $("#btnLogin"); b.disabled = true; b.textContent = "Lade …";
   try {
     await laden();
     store.set("gv_cfg", JSON.stringify({ repo: S.cfg.repo, branch: S.cfg.branch, path: S.cfg.path }));
     if ($("#inRemember").checked) store.set("gv_token", S.cfg.token); else store.del("gv_token");
-    appZeigen();
+    starten();
   } catch (e) { $("#loginErr").textContent = e.message; }
-  finally { $("#btnLogin").disabled = false; }
+  finally { b.disabled = false; b.textContent = "Anmelden"; }
 }
+function starten() { $("#login").classList.add("hidden"); $("#app").classList.remove("hidden"); render(); }
 
-// ---------- Ereignisse ----------
+// ================= Ereignisse =================
+const TAB_VON = { inspektionGeraete: "geraete", roehren: "roehren", zubehoer: "zubehoer" };
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-tab],[data-edit],[data-new]");
-  if (!t) return;
-  if (t.dataset.tab) { S.tab = t.dataset.tab; S.filter.suche = ""; render(); window.scrollTo(0, 0); }
-  else if (t.dataset.edit) bearbeiten(t.dataset.edit, +t.dataset.i);
-  else if (t.dataset.new) bearbeiten(t.dataset.new, null);
-});
-document.addEventListener("input", e => {
-  const f = e.target.dataset?.filter;
-  if (f) { S.filter[f] = e.target.value; render(); }
-});
-document.addEventListener("change", e => {
-  const id = e.target.id;
-  if (id === "setFik") { S.daten.fiktivesDatum = e.target.value; geaendert(); }
-  if (id === "setTitel") { S.daten.titel = e.target.value.trim(); geaendert(); }
-  if (id === "setStandorte") { S.daten.standorte = e.target.value.split(",").map(s => s.trim()).filter(Boolean); geaendert(); }
-});
-$("#btnLogin").onclick = verbinden;
-$("#inToken").addEventListener("keydown", e => { if (e.key === "Enter") verbinden(); });
-$("#btnSave").onclick = speichern;
-$("#inFile").onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  try { S.daten = JSON.parse(await f.text()); S.quelle = "datei"; S.dirty = false; S.cfg = cfg(); appZeigen(); }
-  catch (err) { $("#loginErr").textContent = "Datei konnte nicht gelesen werden: " + err.message; }
-};
-$("#btnMenu").onclick = () => $("#dlgMenu").showModal();
-$("#dlgMenu").addEventListener("close", async () => {
-  const v = $("#dlgMenu").returnValue;
-  if (v === "export") {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(S.daten, null, 2)], { type: "application/json" }));
-    a.download = `geraete-${heuteISO()}.json`; a.click();
-  } else if (v === "reload") {
-    if (S.dirty && !confirm("Ungespeicherte Änderungen verwerfen?")) return;
-    if (S.quelle === "github") { try { await laden(); statusZeigen(); render(); toast("Neu geladen."); } catch (e) { alert(e.message); } }
-  } else if (v === "logout") {
-    if (S.dirty && !confirm("Ungespeicherte Änderungen verwerfen?")) return;
-    store.del("gv_token"); location.reload();
+  const t = e.target.closest("[data-act]"); if (!t) return;
+  const a = t.dataset.act, ds = t.dataset;
+  if (a === "nav") { S.view = ds.v; S.f.suche = ""; render(); scrollTo(0, 0); }
+  else if (a === "f") { S.f[ds.k] = ds.v; render(); }
+  else if (a === "zuStrahler") { S.view = "strahler"; S.f.standort = ds.v; S.f.suche = ""; render(); scrollTo(0, 0); }
+  else if (a === "zuPruef") {
+    S.view = "pruefungen"; S.f.faellig = ds.v; S.f.suche = ""; S.f.standort = "";
+    const erst = termine().find(x => ds.v === "ueber" ? monateBis(x.ym) < 0 : ds.v === "bald" ? monateBis(x.ym) >= 0 && monateBis(x.ym) <= 2 : false);
+    S.f.pruefTab = erst ? TAB_VON[erst.coll] : "geraete"; render(); scrollTo(0, 0);
   }
+  else if (a === "edit") oeffneEditor(ds.coll, +ds.i);
+  else if (a === "neu") oeffneEditor(ds.coll, null);
+  else if (a === "close") $("#drawer").close();
+  else if (a === "mclose") $("#modal").close();
+  else if (a === "tausch") quelleTauschen(+ds.i);
+  else if (a === "erledigt") { e.stopPropagation(); erledigt(ds.coll, +ds.i, ds.feld, ds.n); }
+  else if (a === "loeschen") {
+    const def = COLL[ds.coll], o = D()[ds.coll][+ds.i];
+    modal(mKopf(`${def.t} löschen?`, `<b>${esc(def.name(o))}</b> wird entfernt. Bis zum Speichern kannst du das über „Verwerfen“ rückgängig machen.`) + mFuss("Löschen", true),
+      () => { D()[ds.coll].splice(+ds.i, 1); $("#drawer").close(); geaendert(`${def.t} gelöscht: ${def.name(o)}`); });
+  }
+  else if (a === "delGen") { const g = D().genehmigungen[+ds.i]; D().genehmigungen.splice(+ds.i, 1); geaendert(`Genehmigungswert entfernt: ${g.standort === "Gesamt" ? "Gesamt" : ort(g.standort)} ${g.nuklid}`); }
+  else if (a === "neuStandort") modal(mKopf("Standort hinzufügen") + `<div class="dlg-b"><div class="fgrid"><label class="f">Kürzel<input id="ns_k" maxlength="6" placeholder="z. B. DD"></label><label class="f">Name<input id="ns_n" placeholder="z. B. Dresden"></label></div></div>` + mFuss("Hinzufügen"),
+    form => { const k = $("#ns_k", form).value.trim().toUpperCase(), n = $("#ns_n", form).value.trim(); if (!k) throw new Error("Bitte ein Kürzel angeben."); if (D().standorte.includes(k)) throw new Error("Diesen Standort gibt es schon.");
+      D().standorte.push(k); D().standortNamen[k] = n || k; geaendert(`Standort hinzugefügt: ${n || k}`); });
+  else if (a === "save") speichern();
+  else if (a === "discard") modal(mKopf("Änderungen verwerfen?", `${S.aend.length === 1 ? "Die ungespeicherte Änderung geht" : `Alle ${S.aend.length} ungespeicherten Änderungen gehen`} verloren.`) + mFuss("Verwerfen", true), () => { verwerfen(); });
+  else if (a === "export") { const l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([JSON.stringify(D(), null, 2)], { type: "application/json" })); l.download = `geraete-${heuteISO()}.json`; l.click(); }
+  else if (a === "logout") { if (S.aend.length && !confirm("Ungespeicherte Änderungen verwerfen und abmelden?")) return; store.del("gv_token"); S.aend = []; location.reload(); }
 });
-window.addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+document.addEventListener("input", e => { if (e.target.dataset.act === "suche") { S.f.suche = e.target.value; render(); } });
+document.addEventListener("change", e => {
+  const el = e.target, set = el.dataset.set; if (!set) return;
+  const v = el.value.trim();
+  if (set === "titel") { D().titel = v; geaendert("Titel geändert"); }
+  else if (set === "fiktiv") { D().fiktivesDatum = v; geaendert(`Fiktives Datum: ${fmtDatum(v) || "entfernt"}`); }
+  else if (set === "ortname") { D().standortNamen[el.dataset.v] = v || el.dataset.v; geaendert(`Standortname ${el.dataset.v}: ${v}`); }
+  else if (set === "hwz") { const n = parseZahl(v); if (!n) { toast("Bitte eine gültige Halbwertszeit eingeben."); render(); return; } D().nuklide[+el.dataset.i].hwzTage = n; geaendert(`Halbwertszeit ${D().nuklide[+el.dataset.i].name}: ${fmt(n, 2)} Tage`); }
+  else if (set === "gen") { const n = parseZahl(v); if (Number.isNaN(n)) { toast("Bitte eine Zahl eingeben."); render(); return; } const g = D().genehmigungen[+el.dataset.i]; g[el.dataset.k] = n;
+    geaendert(`Genehmigung ${g.standort === "Gesamt" ? "Gesamt" : ort(g.standort)} ${g.nuklid}: ${el.dataset.k === "maxTBq" ? "max. TBq" : "max. Anzahl"} ${v || "–"}`); }
+});
+for (const id of ["#drawer", "#modal"]) $(id).addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+$("#btnLogin").onclick = anmelden;
+$("#inToken").addEventListener("keydown", e => { if (e.key === "Enter") anmelden(); });
+$("#inFile").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { S.daten = JSON.parse(await f.text()); normalisieren(); S.quelle = "datei"; S.cfg = { repo: "lokale Datei", branch: "–" }; starten(); } catch (err) { $("#loginErr").textContent = "Datei konnte nicht gelesen werden: " + err.message; } };
+addEventListener("beforeunload", e => { if (S.aend.length) { e.preventDefault(); e.returnValue = ""; } });
 
-// Gespeicherte Einstellungen übernehmen und ggf. automatisch verbinden
 try { const c = JSON.parse(store.get("gv_cfg") || "null"); if (c) { $("#inRepo").value = c.repo; $("#inBranch").value = c.branch; $("#inPath").value = c.path; } } catch {}
-const gespeichertesToken = store.get("gv_token");
-if (gespeichertesToken) { $("#inToken").value = gespeichertesToken; verbinden(); }
+const tok = store.get("gv_token"); if (tok) { $("#inToken").value = tok; anmelden(); }
 </script>
 </body>
 </html>

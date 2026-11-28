@@ -70,7 +70,7 @@ main { min-width: 0; }
 .card-h .sp { flex: 1; }
 .card-b { padding: 0 16px 14px; }
 .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
-.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 8px; }
+.kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 8px; }
 @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
 .kpi { padding: 14px 16px; text-align: left; font: inherit; cursor: pointer; }
 .kpi:hover { border-color: var(--line-strong); }
@@ -92,7 +92,8 @@ main { min-width: 0; }
 .btn:disabled { opacity: .5; cursor: default; }
 
 .badge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 99px; font-size: 12px; font-weight: 650; background: var(--surface-2); color: var(--muted); white-space: nowrap; vertical-align: 1px; }
-.badge.bad { background: var(--bad-soft); color: var(--bad); }
+.badge.bad { background: var(--bad-soft); color: var(--bad); } .badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.info { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
 .nk { display: inline-grid; place-items: center; min-width: 54px; height: 24px; padding: 0 6px; border-radius: 7px; font-size: 12px; font-weight: 700; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
 
 .bar { height: 8px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
@@ -151,6 +152,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .loc .cnt { font-size: 13px; text-align: right; font-weight: 600; line-height: 1.25; }
 .loc .cnt small { display: block; font-weight: 400; color: var(--faint); font-size: 11.5px; }
 .loc .cnt.full { color: var(--warn); } .loc .cnt.over { color: var(--bad); }
+.loc .cnt .offen { color: var(--warn); font-weight: 600; }
+label.check.w { grid-column: 1 / -1; margin-top: 0; }
 
 /* Tabelle */
 .tablewrap { overflow-x: auto; }
@@ -309,12 +312,17 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.re
 
 // ================= Zustand =================
 const S = { daten: null, sha: null, cfg: null, quelle: null, aend: [], view: "uebersicht",
-  f: { suche: "", standort: "", nuklid: "", pruefTab: "geraete", faellig: "alle", strahlerModus: "liste", stichtag: "heute" } };
+  f: { suche: "", standort: "", nuklid: "", status: "", pruefTab: "geraete", faellig: "alle", strahlerModus: "liste", stichtag: "heute" } };
 const D = () => S.daten;
 const ort = code => (D().standortNamen || {})[code] || code || "–";
 const nkVar = n => ({ Ir192: "--nk-ir", Se75: "--nk-se", Co60: "--nk-co", Cs137: "--nk-cs" }[n] || "--nk-x");
 const nkBadge = n => `<span class="nk" style="--c:var(${nkVar(n)})">${n ? esc(n.replace(/^([A-Za-z]+)(\d+)$/, "$1-$2")) : "–"}</span>`;
 const inaktiv = st => /stillgelegt|leer/i.test(st || "");
+const STATUS = [["", "In Benutzung"], ["Leihgerät", "Leihgerät (in Benutzung)"], ["nicht bestückt", "Nicht bestückt"], ["ungeklärt", "Ungeklärt"], ["zurückgegeben", "Zurückgegeben / abgegeben"]];
+const weg = s => s.status === "zurückgegeben";                                   // zählt nirgends mehr
+const zaehlt = s => !["zurückgegeben", "nicht bestückt", "ungeklärt"].includes(s.status || ""); // zählt bei der Anzahl
+const statusBadge = s => ({ "Leihgerät": `<span class="badge info">Leihgerät</span>`, "ungeklärt": `<span class="badge warn">ungeklärt</span>`,
+  "nicht bestückt": `<span class="badge">nicht bestückt</span>`, "zurückgegeben": `<span class="badge">zurückgegeben</span>` }[s.status] || "") + (s.bezugswert ? ` <span class="badge" title="Aktivität nur als Bezugswert bekannt – Lieferdaten fehlen">Bezugswert</span>` : "");
 
 // ================= Berechnungen =================
 const hwz = n => D().nuklide.find(x => x.name === n)?.hwzTage;
@@ -325,8 +333,9 @@ function aktGBq(s, tag) {
 }
 const stichtag = () => S.f.stichtag === "fiktiv" && D().fiktivesDatum ? D().fiktivesDatum : heuteISO();
 function summe(standort, nuklid, tag) {
-  const l = D().strahler.filter(s => s.nuklid === nuklid && (standort === "Gesamt" || s.standort === standort));
-  return { anzahl: l.length, aktTBq: l.reduce((a, s) => a + (aktGBq(s, tag) || 0), 0) / 1000, liefTBq: l.reduce((a, s) => a + (Number(s.aktivitaetEingangGBq) || 0), 0) / 1000 };
+  const l = D().strahler.filter(s => s.nuklid === nuklid && (standort === "Gesamt" || s.standort === standort) && !weg(s));
+  return { anzahl: l.filter(zaehlt).length, offen: l.filter(s => s.status === "ungeklärt").length, bezug: l.filter(s => s.bezugswert).length,
+    aktTBq: l.reduce((a, s) => a + (aktGBq(s, tag) || 0), 0) / 1000, liefTBq: l.reduce((a, s) => a + (Number(s.aktivitaetEingangGBq) || 0), 0) / 1000 };
 }
 const genehmigung = (st, nk) => D().genehmigungen.find(g => g.standort === st && g.nuklid === nk);
 const quote = (wert, max) => max ? wert / max : null;
@@ -349,8 +358,10 @@ const opts = { standort: () => D().standorte.map(s => [s, ort(s)]), nuklid: () =
 const KATEGORIEN = ["Fernbedienung", "Strahlerführung", "Ausfahranschluss", "Ausfahrspitze", "Gewindemuffe", "Aufsteckblende", "Sonstiges"];
 const COLL = {
   strahler: { t: "Strahler", p: "s", name: o => o.geraetenummer, gruppen: [
-    ["Gerät", [{ k: "geraetenummer", l: "Gerätenummer", req: 1 }, { k: "geraet", l: "Gerätetyp" }, { k: "standort", l: "Standort", t: "select", o: opts.standort }, { k: "nuklid", l: "Nuklid", t: "select", o: opts.nuklid }]],
-    ["Aktuelle Quelle", [{ k: "eingang", l: "Eingang am", t: "date" }, { k: "aktivitaetEingangGBq", l: "Aktivität bei Eingang", t: "akt" }, { k: "strahlerNr", l: "Strahler/HRQ-Nr." }, { k: "halterNr", l: "Strahlerhalter-Nr." }]],
+    ["Gerät", [{ k: "geraetenummer", l: "Gerätenummer", req: 1 }, { k: "geraet", l: "Gerätetyp" }, { k: "standort", l: "Standort", t: "select", o: opts.standort }, { k: "nuklid", l: "Nuklid", t: "select", o: () => [["", "– unbekannt –"], ...opts.nuklid()] },
+      { k: "status", l: "Status", t: "select", o: () => STATUS }]],
+    ["Aktuelle Quelle", [{ k: "eingang", l: "Eingang am", t: "date" }, { k: "aktivitaetEingangGBq", l: "Aktivität bei Eingang", t: "akt" }, { k: "strahlerNr", l: "Strahler/HRQ-Nr." }, { k: "halterNr", l: "Strahlerhalter-Nr." },
+      { k: "bezugswert", l: "Nur Bezugswert bekannt (Lieferdatum/-aktivität fehlen)", t: "check" }]],
     ["Zulassungen", [{ k: "kapselZul", l: "Kapsel Zul.-Nr." }, { k: "versandZul", l: "Versandstück-Zul." }]],
     ["Sonstiges", [{ k: "bemerkung", l: "Bemerkung", t: "area" }]] ] },
   inspektionGeraete: { t: "Gerät", p: "g", name: o => o.geraet, gruppen: [["Gerät", [{ k: "geraet", l: "Gerät", req: 1 }, { k: "standort", l: "Standort", t: "select", o: opts.standort },
@@ -370,6 +381,7 @@ function feld(f, w) {
   const id = "f_" + f.k; w = w ?? "";
   let inp;
   if (f.t === "select") { const o = f.o(); if (w !== "" && !o.some(x => x[0] === w)) o.push([w, w]); inp = `<select id="${id}">${o.map(([v, l]) => `<option value="${esc(v)}"${v === w ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`; }
+  else if (f.t === "check") return `<label class="check w"><input type="checkbox" id="${id}"${w ? " checked" : ""}> ${esc(f.l)}</label>`;
   else if (f.t === "area") inp = `<textarea id="${id}">${esc(w)}</textarea>`;
   else if (f.t === "num") inp = `<input id="${id}" inputmode="decimal" value="${esc(w === "" ? "" : String(w).replace(".", ","))}">`;
   else if (f.t === "akt") inp = `<div class="unit"><input id="${id}" inputmode="decimal" value="${esc(w === "" ? "" : String(w).replace(".", ","))}"><select id="${id}_u" title="Einheit"><option>GBq</option><option>Ci</option><option>TBq</option></select></div>`;
@@ -377,6 +389,7 @@ function feld(f, w) {
   return `<label class="f${f.t === "area" ? " w" : ""}">${esc(f.l)}${inp}</label>`;
 }
 function lese(f, root, pruefen = true) {
+  if (f.t === "check") return $("#f_" + f.k, root).checked;
   const v = $("#f_" + f.k, root).value.trim();
   if (f.t === "num" || f.t === "akt") {
     const n = parseZahl(v); if (n === null) return null; if (isNaN(n)) throw new Error(`„${f.l}“ ist keine gültige Zahl.`);
@@ -418,29 +431,32 @@ function duePill(ym, d) {
   return `<span class="due ${dueKlasse(ym)}${btn ? "" : " plain"}">${lbl}${fmtMonat(ym)}${btn}</span>`;
 }
 
-function nkZeile(n, wert, max, anzahl, maxAnz, nks = 3) {
+function nkZeile(n, wert, max, anzahl, maxAnz, nks = 3, offen = 0) {
   const q = quote(wert, max);
   const cnt = maxAnz == null ? "" : anzahl > maxAnz ? "over" : anzahl === maxAnz ? "full" : "";
   return `<div class="nkrow">${nkBadge(n)}<div><div class="vals"><b class="num">${fmt(wert, nks)} TBq</b><span class="muted num">${max != null ? `von ${fmtMax(max)} TBq · ${fmt(q * 100, 0)} %` : "kein Grenzwert"}</span></div>
     <div class="bar ${stufe(q)}"><i style="width:${Math.min(100, (q || 0) * 100)}%"></i></div></div>
-    <div class="cnt ${cnt} num">${anzahl}${maxAnz != null ? ` / ${maxAnz}` : ""}<small>Strahler</small></div></div>`;
+    <div class="cnt ${cnt} num">${anzahl}${maxAnz != null ? ` / ${maxAnz}` : ""}<small>Strahler</small>${offen ? `<small class="offen">+${offen} ungeklärt</small>` : ""}</div></div>`;
 }
 
 const V = {
   uebersicht() {
     const tag = stichtag(), fik = S.f.stichtag === "fiktiv";
     const t = termine(), ueber = t.filter(x => monateBis(x.ym) < 0), bald = t.filter(x => { const m = monateBis(x.ym); return m >= 0 && m <= 2; });
-    const mitQuelle = D().strahler.filter(s => aktGBq(s, tag) != null).length;
-    const gesTBq = D().strahler.reduce((a, s) => a + (aktGBq(s, tag) || 0), 0) / 1000;
+    const mitQuelle = D().strahler.filter(s => !weg(s) && aktGBq(s, tag) != null).length;
+    const gesTBq = D().strahler.filter(s => !weg(s)).reduce((a, s) => a + (aktGBq(s, tag) || 0), 0) / 1000;
+    const ungeklaert = D().strahler.filter(s => s.status === "ungeklärt").length;
     const nuklide = D().nuklide.map(n => n.name);
     const karte = st => {
-      const zeilen = nuklide.filter(n => D().strahler.some(s => s.standort === st && s.nuklid === n) || genehmigung(st, n))
-        .map(n => { const s = summe(st, n, tag), g = genehmigung(st, n) || {}; return nkZeile(n, s.aktTBq, g.maxTBq, s.anzahl, g.maxAnzahl); }).join("");
-      const sum = D().strahler.filter(s => s.standort === st).reduce((a, s) => a + (aktGBq(s, tag) || 0), 0) / 1000;
+      const zeilen = nuklide.filter(n => D().strahler.some(s => s.standort === st && s.nuklid === n && !weg(s)) || genehmigung(st, n))
+        .map(n => { const s = summe(st, n, tag), g = genehmigung(st, n) || {}; return nkZeile(n, s.aktTBq, g.maxTBq, s.anzahl, g.maxAnzahl, 3, s.offen); }).join("");
+      const sum = D().strahler.filter(s => s.standort === st && !weg(s)).reduce((a, s) => a + (aktGBq(s, tag) || 0), 0) / 1000;
+      const ohneNk = D().strahler.filter(s => s.standort === st && !weg(s) && !s.nuklid).length;
       return `<div class="card loc"><div class="card-h"><h3>${esc(ort(st))}</h3><span class="muted num" style="font-size:13px">${fmt(sum, 3)} TBq</span><span class="sp"></span>
-        <button class="btn ghost sm" data-act="zuStrahler" data-v="${esc(st)}">Strahler ${ico("chev")}</button></div><div class="card-b">${zeilen || `<p class="hint">Keine Strahler</p>`}</div></div>`;
+        <button class="btn ghost sm" data-act="zuStrahler" data-v="${esc(st)}">Strahler ${ico("chev")}</button></div><div class="card-b">${zeilen || `<p class="hint">Keine Strahler</p>`}${ohneNk ? `<p class="hint" style="margin:6px 0 0">+ ${ohneNk} Gerät(e) ohne bekanntes Nuklid</p>` : ""}</div></div>`;
     };
-    const gesamt = nuklide.filter(n => genehmigung("Gesamt", n)).map(n => { const s = summe("Gesamt", n, tag), g = genehmigung("Gesamt", n); return nkZeile(n, s.liefTBq, g.maxTBq, s.anzahl, g.maxAnzahl, 2); }).join("");
+    const gesamt = nuklide.filter(n => genehmigung("Gesamt", n)).map(n => { const s = summe("Gesamt", n, tag), g = genehmigung("Gesamt", n); return nkZeile(n, s.liefTBq, g.maxTBq, s.anzahl, g.maxAnzahl, 2, s.offen); }).join("");
+    const bezug = D().strahler.filter(s => !weg(s) && s.bezugswert).length;
     const naechste = [...ueber, ...bald].slice(0, 7);
     return `<div class="pagehead"><div><h2>Übersicht</h2><p>${fik ? `Planungsstand zum ${fmtDatum(D().fiktivesDatum)}` : `Stand heute, ${fmtDatum(heuteISO())}`}</p></div><span class="sp"></span>
         ${D().fiktivesDatum ? seg("stichtag", [["heute", "Heute"], ["fiktiv", `Fiktives Datum ${fmtDatum(D().fiktivesDatum)}`, "Planungsrechnung – das Datum stellst du unter Einstellungen ein"]], S.f.stichtag) : ""}</div>
@@ -449,11 +465,12 @@ const V = {
         <button class="card kpi ${ueber.length ? "bad" : ""}" data-act="zuPruef" data-v="ueber"><div class="v num">${ueber.length}</div><div class="l">Prüfungen überfällig</div></button>
         <button class="card kpi ${bald.length ? "warn" : ""}" data-act="zuPruef" data-v="bald"><div class="v num">${bald.length}</div><div class="l">Prüfungen in den nächsten 3 Monaten</div></button>
         <button class="card kpi ${dosiBald().length ? "warn" : ""}" data-act="nav" data-v="dosimeter"><div class="v num">${dosiBald().length}</div><div class="l">Dosimeter laufen bald ab</div></button>
+        <button class="card kpi ${ungeklaert ? "warn" : ""}" data-act="zuUngeklaert"><div class="v num">${ungeklaert}</div><div class="l">Geräte ungeklärt</div></button>
       </div>
       <div class="section-t">Aktivität und Auslastung je Standort</div>
       <div class="grid-cards">${D().standorte.map(karte).join("")}</div>
       <div class="grid-cards" style="margin-top:16px">
-        ${gesamt ? `<div class="card loc"><div class="card-h"><h3>Gesamtgenehmigung</h3><span class="sp"></span><span class="hint" title="Summe der Aktivitäten bei Lieferung – so zählt der Genehmigungsbescheid">nach Lieferaktivität</span></div><div class="card-b">${gesamt}</div></div>` : ""}
+        ${gesamt ? `<div class="card loc"><div class="card-h"><h3>Gesamtgenehmigung</h3><span class="sp"></span><span class="hint" title="Summe der Aktivitäten bei Lieferung – so zählt der Genehmigungsbescheid">nach Lieferaktivität</span></div><div class="card-b">${gesamt}${bezug ? `<p class="hint" style="margin:8px 0 0">⚠ Bei ${bezug} Strahlern ist nur ein Bezugswert bekannt – deren Lieferaktivität ist hier zu niedrig angesetzt.</p>` : ""}</div></div>` : ""}
         <div class="card"><div class="card-h"><h3>Als Nächstes fällig</h3><span class="sp"></span><button class="btn ghost sm" data-act="zuPruef" data-v="alle">Alle Prüfungen ${ico("chev")}</button></div>
           <ul class="list">${naechste.map(x => `<li class="row plain" data-act="edit" data-coll="${x.coll}" data-i="${x.i}"><div class="main"><div class="t">${esc(x.name)}</div><div class="s">${esc(x.art)} · ${esc(ort(x.st))}</div></div>
             <div class="act">${duePill(x.ym, x)}</div></li>`).join("") || `<li class="empty">Nichts fällig.</li>`}</ul></div>
@@ -462,28 +479,30 @@ const V = {
 
   strahler() {
     const tag = stichtag();
-    const liste = D().strahler.map((s, i) => ({ s, i })).filter(({ s }) => (!S.f.standort || s.standort === S.f.standort) && (!S.f.nuklid || s.nuklid === S.f.nuklid) && treffer(s, ["geraetenummer", "geraet", "nuklid", "strahlerNr", "halterNr", "bemerkung"]));
+    const liste = D().strahler.map((s, i) => ({ s, i })).filter(({ s }) => (!S.f.standort || s.standort === S.f.standort) && (!S.f.nuklid || s.nuklid === S.f.nuklid)
+      && (S.f.status === "alle" || (S.f.status === "" ? !weg(s) : (s.status || "") === S.f.status)) && treffer(s, ["geraetenummer", "geraet", "nuklid", "strahlerNr", "halterNr", "bemerkung", "status"]));
     const kopf = `<div class="pagehead"><div><h2>Strahler</h2><p>Zum Bearbeiten oder für einen Quellentausch einen Strahler anklicken.</p></div><span class="sp"></span>
       <button class="btn primary" data-act="neu" data-coll="strahler">${ico("plus")} Strahler anlegen</button></div>
       <div class="filters">${suche("Gerätenummer, Typ, Strahler-Nr. …")}${standortSeg()}${seg("nuklid", [["", "Alle Nuklide"], ...D().nuklide.map(n => [n.name, n.name])], S.f.nuklid)}
+      ${seg("status", [["", "Aktuell"], ["ungeklärt", "Ungeklärt"], ["Leihgerät", "Leihgeräte"], ["zurückgegeben", "Zurückgegeben"], ["alle", "Alle"]], S.f.status)}
       <span style="flex:1"></span>${seg("strahlerModus", [["liste", ico("list") + "Liste"], ["tabelle", ico("table") + "Tabelle"]], S.f.strahlerModus)}</div>`;
     if (S.f.strahlerModus === "tabelle") {
       const fk = D().fiktivesDatum;
-      return kopf + `<div class="card tablewrap"><table class="data"><thead><tr><th>Standort</th><th>Gerätenummer</th><th>Gerät</th><th>Nuklid</th><th class="r">heute TBq</th><th class="r">heute Ci</th>${fk ? `<th class="r">TBq am ${fmtDatum(fk)}</th>` : ""}<th>Eingang</th><th class="r">Eingang GBq</th><th>Strahler-Nr.</th><th>Halter-Nr.</th><th>Kapsel Zul.</th><th>Versandstück</th><th>Bemerkung</th></tr></thead><tbody>
-        ${liste.map(({ s, i }) => { const a = aktGBq(s, heuteISO()); return `<tr data-act="edit" data-coll="strahler" data-i="${i}"><td>${esc(ort(s.standort))}</td><td><b>${esc(s.geraetenummer)}</b></td><td>${esc(s.geraet)}</td><td>${esc(s.nuklid)}</td>
+      return kopf + `<div class="card tablewrap"><table class="data"><thead><tr><th>Standort</th><th>Gerätenummer</th><th>Gerät</th><th>Nuklid</th><th>Status</th><th class="r">heute TBq</th><th class="r">heute Ci</th>${fk ? `<th class="r">TBq am ${fmtDatum(fk)}</th>` : ""}<th>Eingang</th><th class="r">Eingang GBq</th><th>Strahler-Nr.</th><th>Halter-Nr.</th><th>Kapsel Zul.</th><th>Versandstück</th><th>Bemerkung</th></tr></thead><tbody>
+        ${liste.map(({ s, i }) => { const a = aktGBq(s, heuteISO()); return `<tr data-act="edit" data-coll="strahler" data-i="${i}"><td>${esc(ort(s.standort))}</td><td><b>${esc(s.geraetenummer)}</b></td><td>${esc(s.geraet)}</td><td>${esc(s.nuklid)}</td><td>${statusBadge(s)}</td>
           <td class="r num">${a == null ? "–" : fmt(a / 1000, 3)}</td><td class="r num">${a == null ? "–" : fmt(a / GBQ_CI)}</td>${fk ? `<td class="r num">${fmt((aktGBq(s, fk) ?? NaN) / 1000, 3)}</td>` : ""}
           <td>${fmtDatum(s.eingang)}</td><td class="r num">${fmt(s.aktivitaetEingangGBq)}</td><td>${esc(s.strahlerNr)}</td><td>${esc(s.halterNr)}</td><td>${esc(s.kapselZul)}</td><td>${esc(s.versandZul)}</td><td>${esc(s.bemerkung)}</td></tr>`; }).join("")}
         </tbody></table></div>`;
     }
     const gruppen = D().standorte.filter(st => !S.f.standort || st === S.f.standort).map(st => {
       const l = liste.filter(x => x.s.standort === st); if (!l.length) return "";
-      const sum = l.reduce((a, { s }) => a + (aktGBq(s, tag) || 0), 0) / 1000;
+      const sum = l.filter(({ s }) => !weg(s)).reduce((a, { s }) => a + (aktGBq(s, tag) || 0), 0) / 1000;
       return `<div class="section-t">${esc(ort(st))} <span class="badge">${l.length}</span><span class="sp"></span><span class="tot num">${fmt(sum, 3)} TBq</span></div>
         <div class="card"><ul class="list">${l.map(({ s, i }) => {
           const a = aktGBq(s, tag), rest = a != null && s.aktivitaetEingangGBq ? a / s.aktivitaetEingangGBq : null;
-          return `<li class="row${a == null ? " dim" : ""}" data-act="edit" data-coll="strahler" data-i="${i}">${nkBadge(s.nuklid)}
-            <div class="main"><div class="t">${esc(s.geraetenummer)}</div><div class="s">${esc(s.geraet)}${s.strahlerNr ? ` · ${esc(s.strahlerNr)}` : ""}${s.eingang ? ` · Eingang ${fmtDatum(s.eingang)} (vor ${tage(s.eingang, heuteISO())} Tagen)` : ""}</div></div>
-            <div class="act">${a == null ? `<div class="small">keine Quelle eingetragen</div>` : `<div class="big num">${fmt(a / 1000, 3)} <span class="small">TBq</span> <span class="small num" style="margin-left:6px">${fmt(a / GBQ_CI)} Ci</span></div>
+          return `<li class="row${a == null || weg(s) || s.status === "nicht bestückt" ? " dim" : ""}" data-act="edit" data-coll="strahler" data-i="${i}">${nkBadge(s.nuklid)}
+            <div class="main"><div class="t">${esc(s.geraetenummer)} ${statusBadge(s)}</div><div class="s">${esc(s.geraet)}${s.strahlerNr ? ` · ${esc(s.strahlerNr)}` : ""}${s.eingang ? ` · Eingang ${fmtDatum(s.eingang)} (vor ${tage(s.eingang, heuteISO())} Tagen)` : ""}</div></div>
+            <div class="act">${a == null ? `<div class="small">${s.bemerkung && s.status === "ungeklärt" ? esc(s.bemerkung).slice(0, 60) : "keine Quelle eingetragen"}</div>` : `<div class="big num">${fmt(a / 1000, 3)} <span class="small">TBq</span> <span class="small num" style="margin-left:6px">${fmt(a / GBQ_CI)} Ci</span></div>
               <div class="bar thin nk" style="--c:var(${nkVar(s.nuklid)});width:140px;margin:5px 0 0 auto" title="${fmt(rest * 100, 0)} % der Lieferaktivität übrig"><i style="width:${(rest || 0) * 100}%"></i></div>`}</div></li>`;
         }).join("")}</ul></div>`;
     }).join("");
@@ -558,7 +577,9 @@ const V = {
             <label class="f w">Titel<input class="inl" data-set="titel" value="${esc(D().titel)}"></label>
             <label class="f w">Fiktives Datum (Planungsrechnung)<input class="inl" type="date" data-set="fiktiv" value="${esc(D().fiktivesDatum || "")}"></label></div></div>
           <div class="card"><div class="card-h"><h3>Standorte</h3><span class="sp"></span><button class="btn sm" data-act="neuStandort">${ico("plus")} Standort</button></div><div class="card-b">
-            <table class="formtable"><tr><th>Kürzel</th><th>Name (erscheint auch in der Mitarbeiter-Ansicht)</th></tr>${D().standorte.map(s => `<tr><td style="width:70px"><b>${esc(s)}</b></td><td>${inl(`data-set="ortname" data-v="${esc(s)}"`, ort(s))}</td></tr>`).join("")}</table></div></div>
+            <table class="formtable"><tr><th>Kürzel</th><th>Name</th><th title="Erscheint dieser Standort in der Mitarbeiter-Ansicht im Google Sheet?">Mitarbeiter-Ansicht</th></tr>${D().standorte.map(s => `<tr><td style="width:70px"><b>${esc(s)}</b></td><td>${inl(`data-set="ortname" data-v="${esc(s)}"`, ort(s))}</td>
+            <td style="text-align:center"><input type="checkbox" style="width:18px;height:18px" data-set="ansicht" data-v="${esc(s)}"${D().ansichtStandorte.includes(s) ? " checked" : ""}></td></tr>`).join("")}</table>
+            <p class="hint" style="margin-bottom:0">Ungeklärte und zurückgegebene Geräte erscheinen nie in der Mitarbeiter-Ansicht.</p></div></div>
           <div class="card"><div class="card-h"><h3>Nuklide</h3><span class="sp"></span><button class="btn sm" data-act="neu" data-coll="nuklide">${ico("plus")} Nuklid</button></div><div class="card-b">
             <table class="formtable"><tr><th></th><th>Halbwertszeit (Tage)</th></tr>${D().nuklide.map((n, i) => `<tr><td style="width:70px">${nkBadge(n.name)}</td><td>${inl(`data-set="hwz" data-i="${i}" inputmode="decimal"`, String(n.hwzTage).replace(".", ","))}</td></tr>`).join("")}</table></div></div>
           <div class="card"><div class="card-h"><h3>Konto und Daten</h3></div><div class="card-b">
@@ -674,7 +695,7 @@ async function gh(method, url, body) {
   return data;
 }
 const pfad = () => `/repos/${S.cfg.repo}/contents/${S.cfg.path.split("/").map(encodeURIComponent).join("/")}`;
-function normalisieren() { for (const k of ["nuklide", "genehmigungen", "standorte", "strahler", "personendosimeter", "ortsdosimeter", "inspektionGeraete", "roehren", "zubehoer"]) D()[k] ??= []; D().standortNamen ??= {}; }
+function normalisieren() { for (const k of ["nuklide", "genehmigungen", "standorte", "strahler", "personendosimeter", "ortsdosimeter", "inspektionGeraete", "roehren", "zubehoer"]) D()[k] ??= []; D().standortNamen ??= {}; D().ansichtStandorte ??= [...D().standorte]; }
 async function laden() { const d = await gh("GET", pfad() + "?ref=" + encodeURIComponent(S.cfg.branch)); S.daten = JSON.parse(b64dec(d.content)); S.sha = d.sha; S.quelle = "github"; S.aend = []; normalisieren(); }
 async function speichern() {
   const n = S.aend.length; if (!n) return;
@@ -712,6 +733,7 @@ document.addEventListener("click", e => {
   const a = t.dataset.act, ds = t.dataset;
   if (a === "nav") { S.view = ds.v; S.f.suche = ""; render(); scrollTo(0, 0); }
   else if (a === "f") { S.f[ds.k] = ds.v; render(); }
+  else if (a === "zuUngeklaert") { S.view = "strahler"; S.f.standort = ""; S.f.nuklid = ""; S.f.status = "ungeklärt"; S.f.suche = ""; render(); scrollTo(0, 0); }
   else if (a === "zuStrahler") { S.view = "strahler"; S.f.standort = ds.v; S.f.suche = ""; render(); scrollTo(0, 0); }
   else if (a === "zuPruef") {
     S.view = "pruefungen"; S.f.faellig = ds.v; S.f.suche = ""; S.f.standort = "";
@@ -741,9 +763,11 @@ document.addEventListener("click", e => {
 document.addEventListener("input", e => { if (e.target.dataset.act === "suche") { S.f.suche = e.target.value; render(); } });
 document.addEventListener("change", e => {
   const el = e.target, set = el.dataset.set; if (!set) return;
-  const v = el.value.trim();
+  const v = (el.value || "").trim();
   if (set === "titel") { D().titel = v; geaendert("Titel geändert"); }
   else if (set === "fiktiv") { D().fiktivesDatum = v; geaendert(`Fiktives Datum: ${fmtDatum(v) || "entfernt"}`); }
+  else if (set === "ansicht") { const k = el.dataset.v, l = D().ansichtStandorte; if (el.checked) { if (!l.includes(k)) l.push(k); } else l.splice(l.indexOf(k), 1);
+    geaendert(`Mitarbeiter-Ansicht ${ort(k)}: ${el.checked ? "an" : "aus"}`); }
   else if (set === "ortname") { D().standortNamen[el.dataset.v] = v || el.dataset.v; geaendert(`Standortname ${el.dataset.v}: ${v}`); }
   else if (set === "hwz") { const n = parseZahl(v); if (!n) { toast("Bitte eine gültige Halbwertszeit eingeben."); render(); return; } D().nuklide[+el.dataset.i].hwzTage = n; geaendert(`Halbwertszeit ${D().nuklide[+el.dataset.i].name}: ${fmt(n, 2)} Tage`); }
   else if (set === "gen") { const n = parseZahl(v); if (Number.isNaN(n)) { toast("Bitte eine Zahl eingeben."); render(); return; } const g = D().genehmigungen[+el.dataset.i]; g[el.dataset.k] = n;

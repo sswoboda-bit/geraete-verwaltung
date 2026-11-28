@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Strahlerverwaltung</title>
+<style>
+:root {
+  --bg: #f5f6f8; --panel: #ffffff; --text: #1d2330; --muted: #5d6676; --line: #dde1e8;
+  --accent: #1f5fbf; --accent-text: #ffffff; --hover: #eef3fb;
+  --ok: #1d7a46; --ok-bg: #e3f4ea; --warn: #8a5a00; --warn-bg: #fdf1d6; --bad: #b42318; --bad-bg: #fde7e5;
+  --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171c; --panel: #1c2027; --text: #e6e9ef; --muted: #9aa3b2; --line: #2e343e;
+    --accent: #5b9bff; --accent-text: #0b1220; --hover: #232a35;
+    --ok: #5fd08f; --ok-bg: #16301f; --warn: #f0c060; --warn-bg: #33290f; --bad: #ff8a80; --bad-bg: #3a1714;
+    --shadow: 0 1px 2px rgba(0,0,0,.4);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1400px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.bar h1 { font-size: 17px; margin: 0; margin-right: auto; }
+.status { font-size: 13px; color: var(--muted); }
+.status.dirty { color: var(--warn); font-weight: 600; }
+nav { max-width: 1400px; margin: 0 auto; padding: 0 16px; display: flex; gap: 4px; overflow-x: auto; }
+nav button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px; color: var(--muted); font: inherit; cursor: pointer; white-space: nowrap; }
+nav button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+main { max-width: 1400px; margin: 0 auto; padding: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 16px; margin-bottom: 16px; }
+.card h2 { font-size: 16px; margin: 0 0 12px; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.toolbar .grow { flex: 1; }
+button.btn, a.btn { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 6px 12px; border-radius: 7px; cursor: pointer; text-decoration: none; }
+button.btn:hover { background: var(--hover); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.primary:hover { background: var(--accent); filter: brightness(1.08); }
+button.danger { color: var(--bad); border-color: var(--bad); }
+button:disabled { opacity: .5; cursor: default; }
+input, select, textarea { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+.toolbar input, .toolbar select { width: auto; }
+label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr.click { cursor: pointer; }
+tbody tr.click:hover { background: var(--hover); }
+tr.group td { background: var(--bg); font-weight: 600; font-size: 13px; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.bad { background: var(--bad-bg); color: var(--bad); }
+.pill.muted { background: var(--bg); color: var(--muted); }
+.meter { position: relative; height: 8px; background: var(--bg); border-radius: 4px; min-width: 80px; overflow: hidden; }
+.meter > span { position: absolute; inset: 0 auto 0 0; background: var(--ok); }
+.meter.warn > span { background: var(--warn); }
+.meter.bad > span { background: var(--bad); }
+.muted { color: var(--muted); }
+.hidden { display: none !important; }
+.login { max-width: 460px; margin: 40px auto; }
+.login .field { margin-bottom: 12px; }
+.err { color: var(--bad); font-size: 14px; margin-top: 8px; white-space: pre-wrap; }
+.hint { font-size: 13px; color: var(--muted); }
+dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--panel); color: var(--text); width: min(640px, calc(100vw - 32px)); box-shadow: var(--shadow); }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+dialog form { padding: 16px; }
+dialog h3 { margin: 0 0 12px; font-size: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.grid .wide { grid-column: 1 / -1; }
+.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+.actions .left { margin-right: auto; }
+.calc { font-size: 13px; color: var(--muted); margin-top: 10px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.kpi b { display: block; font-size: 22px; }
+.kpi span { font-size: 12px; color: var(--muted); }
+#toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; z-index: 20; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1 id="titel">Strahlerverwaltung</h1>
+    <span id="status" class="status"></span>
+    <button class="btn primary hidden" id="btnSave">Speichern</button>
+    <button class="btn hidden" id="btnMenu" title="Weitere Aktionen">⋯</button>
+  </div>
+  <nav id="tabs" class="hidden"></nav>
+</header>
+
+<main>
+  <section id="login" class="card login">
+    <h2>Anmelden</h2>
+    <p class="hint">Die Daten liegen im privaten GitHub-Repository. Zum Laden und Speichern brauchst du ein persönliches GitHub-Token
+      (Fine-grained, nur für dieses Repository, Berechtigung <b>Contents: Read and write</b>). Das Token bleibt nur in diesem Browser gespeichert.</p>
+    <label class="field">GitHub-Token<input id="inToken" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+    <label class="field">Repository<input id="inRepo" value="sswoboda-bit/Geraete"></label>
+    <div class="grid">
+      <label class="field">Branch<input id="inBranch" value="main"></label>
+      <label class="field">Datei<input id="inPath" value="daten/geraete.json"></label>
+    </div>
+    <label class="field" style="flex-direction:row;align-items:center;gap:8px;margin-top:12px"><input id="inRemember" type="checkbox" checked style="width:auto"> Token in diesem Browser merken</label>
+    <div class="actions">
+      <label class="btn left" style="cursor:pointer">Lokale Datei öffnen<input id="inFile" type="file" accept=".json,application/json" class="hidden"></label>
+      <button class="btn primary" id="btnLogin">Verbinden</button>
+    </div>
+    <div id="loginErr" class="err"></div>
+  </section>
+  <div id="app" class="hidden"></div>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<dialog id="dlgMenu"><form method="dialog">
+  <h3>Weitere Aktionen</h3>
+  <div class="actions" style="justify-content:flex-start">
+    <button class="btn" value="reload">Neu laden (Änderungen verwerfen)</button>
+    <button class="btn" value="export">Daten als Datei herunterladen</button>
+    <button class="btn danger" value="logout">Abmelden</button>
+    <button class="btn" value="">Schließen</button>
+  </div>
+</form></dialog>
+<div id="toast" class="hidden"></div>
+
+<script>
+"use strict";
+// ---------- Hilfsfunktionen ----------
+const $ = (s, el = document) => el.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+const fmt = (n, d = 2) => n == null || n === "" || isNaN(n) ? "" : Number(n).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+const fmtDatum = iso => { if (!iso) return ""; const [y, m, d] = iso.split("-"); return `${d}.${m}.${y}`; };
+const fmtMonat = ym => { if (!ym) return ""; const [y, m] = ym.split("-"); return `${MONATE[+m - 1]} ${y}`; };
+const heuteISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const tageZwischen = (a, b) => (Date.UTC(...b.split("-").map((x, i) => i === 1 ? x - 1 : +x)) - Date.UTC(...a.split("-").map((x, i) => i === 1 ? x - 1 : +x))) / 86400000;
+const neueId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const GBQ_PRO_CI = 37;
+
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), 3000);
+}
+
+// ---------- Zustand ----------
+const S = { daten: null, sha: null, quelle: null, dirty: false, tab: "strahler", filter: { standort: "", suche: "" } };
+const cfg = () => ({ token: S.token, repo: $("#inRepo").value.trim(), branch: $("#inBranch").value.trim(), path: $("#inPath").value.trim() });
+
+// ---------- Berechnungen ----------
+function hwz(nuklid) { return S.daten.nuklide.find(n => n.name === nuklid)?.hwzTage; }
+function aktivitaetGBq(s, stichtag) {
+  const h = hwz(s.nuklid);
+  if (!s.eingang || s.aktivitaetEingangGBq == null || s.aktivitaetEingangGBq === "" || !h) return null;
+  const t = Math.max(0, tageZwischen(s.eingang, stichtag));
+  return s.aktivitaetEingangGBq * Math.exp(-Math.LN2 / h * t);
+}
+function summen() {
+  const heute = heuteISO(), fik = S.daten.fiktivesDatum || heute;
+  const rows = [];
+  const keys = new Map();
+  for (const g of S.daten.genehmigungen) keys.set(g.standort + "|" + g.nuklid, g);
+  for (const s of S.daten.strahler) if (s.standort && s.nuklid && !keys.has(s.standort + "|" + s.nuklid)) keys.set(s.standort + "|" + s.nuklid, { standort: s.standort, nuklid: s.nuklid, maxTBq: null, maxAnzahl: null });
+  for (const g of keys.values()) {
+    const liste = S.daten.strahler.filter(s => s.nuklid === g.nuklid && (g.standort === "Gesamt" || s.standort === g.standort));
+    const akt = liste.reduce((a, s) => a + (aktivitaetGBq(s, heute) || 0), 0) / 1000;
+    const fikt = liste.reduce((a, s) => a + (aktivitaetGBq(s, fik) || 0), 0) / 1000;
+    rows.push({ ...g, aktTBq: akt, fikTBq: fikt, anzahl: liste.length, auslastung: g.maxTBq ? akt / g.maxTBq : null, auslastungFik: g.maxTBq ? fikt / g.maxTBq : null });
+  }
+  const ord = [...S.daten.standorte, "Gesamt"];
+  const nOrd = S.daten.nuklide.map(n => n.name);
+  rows.sort((a, b) => (ord.indexOf(a.standort) - ord.indexOf(b.standort)) || (nOrd.indexOf(a.nuklid) - nOrd.indexOf(b.nuklid)));
+  return rows;
+}
+function faelligkeit(ym) {
+  if (!ym) return null;
+  const [y, m] = ym.split("-").map(Number); const d = new Date();
+  const diff = (y - d.getFullYear()) * 12 + (m - (d.getMonth() + 1));
+  return diff;
+}
+function faelligPill(ym, inaktiv) {
+  if (!ym) return "";
+  const diff = faelligkeit(ym);
+  const cls = inaktiv ? "muted" : diff < 0 ? "bad" : diff <= 2 ? "warn" : "ok";
+  return `<span class="pill ${cls}">${fmtMonat(ym)}</span>`;
+}
+const istInaktiv = st => /stillgelegt|leer/i.test(st || "");
+
+// ---------- Felder und Sammlungen ----------
+const opt = { standort: () => S.daten.standorte, nuklid: () => S.daten.nuklide.map(n => n.name), standortGesamt: () => [...S.daten.standorte, "Gesamt"] };
+const SAMMLUNGEN = {
+  strahler: { titel: "Strahler", prefix: "s", felder: [
+    { k: "standort", l: "Standort", t: "select", o: opt.standort },
+    { k: "geraetenummer", l: "Gerätenummer", req: true },
+    { k: "geraet", l: "Gerät" },
+    { k: "nuklid", l: "Nuklid", t: "select", o: opt.nuklid },
+    { k: "strahlerNr", l: "Strahler/HRQ-Nr." },
+    { k: "halterNr", l: "Strahlerhalter-Nr." },
+    { k: "kapselZul", l: "Kapsel Zul.-Nr." },
+    { k: "versandZul", l: "Versandstück-Zul." },
+    { k: "eingang", l: "Eingang am", t: "date" },
+    { k: "aktivitaetEingangGBq", l: "Aktivität bei Eingang (GBq)", t: "number" },
+    { k: "bemerkung", l: "Bemerkung", t: "textarea" },
+  ]},
+  personendosimeter: { titel: "Personendosimeter", prefix: "p", felder: [
+    { k: "geraet", l: "Gerät" }, { k: "nr", l: "Nr.", req: true }, { k: "nutzer", l: "Nutzer" },
+    { k: "bis", l: "gültig bis", t: "month" }, { k: "bemerkung", l: "Bemerkung", t: "textarea" } ]},
+  ortsdosimeter: { titel: "Ortsdosimeter", prefix: "o", felder: [
+    { k: "geraet", l: "Gerät" }, { k: "nr", l: "Nr.", req: true }, { k: "standort", l: "Standort" },
+    { k: "bis", l: "gültig bis", t: "month" }, { k: "bemerkung", l: "Bemerkung", t: "textarea" } ]},
+  inspektionGeraete: { titel: "Geräteprüfung", prefix: "g", felder: [
+    { k: "geraet", l: "Gerät", req: true }, { k: "standort", l: "Standort", t: "select", o: opt.standort },
+    { k: "pruefung1J", l: "nächste 1-Jahres-Prüfung", t: "month" }, { k: "pruefung3J", l: "nächste 3-Jahres-Prüfung", t: "month" },
+    { k: "status", l: "Status", t: "select", o: () => ["", "Leihgerät", "Leer", "Stillgelegt"] },
+    { k: "bemerkung", l: "Bemerkung", t: "textarea" } ]},
+  roehren: { titel: "Röntgenröhre", prefix: "r", felder: [
+    { k: "geraet", l: "Röhre", req: true }, { k: "standort", l: "Standort", t: "select", o: opt.standort },
+    { k: "pruefung5J", l: "nächste 5-Jahres-Prüfung", t: "month" }, { k: "bemerkung", l: "Bemerkung", t: "textarea" } ]},
+  zubehoer: { titel: "Zubehör", prefix: "z", felder: [
+    { k: "standort", l: "Standort", t: "select", o: opt.standort },
+    { k: "kategorie", l: "Kategorie", t: "select", o: () => ["Fernbedienung", "Strahlerführung", "Ausfahranschluss", "Ausfahrspitze", "Gewindemuffe", "Aufsteckblende", "Sonstiges"] },
+    { k: "bezeichnung", l: "Bezeichnung", req: true }, { k: "info", l: "Länge / Typ" },
+    { k: "naechstePruefung", l: "nächste Prüfung", t: "month" }, { k: "bemerkung", l: "Bemerkung", t: "textarea" } ]},
+  nuklide: { titel: "Nuklid", prefix: "", felder: [
+    { k: "name", l: "Nuklid", req: true }, { k: "hwzTage", l: "Halbwertszeit (Tage)", t: "number", req: true } ]},
+  genehmigungen: { titel: "Genehmigungswert", prefix: "", felder: [
+    { k: "standort", l: "Standort", t: "select", o: opt.standortGesamt }, { k: "nuklid", l: "Nuklid", t: "select", o: opt.nuklid },
+    { k: "maxTBq", l: "max. möglich (TBq)", t: "number" }, { k: "maxAnzahl", l: "max. Anzahl Strahler", t: "number" } ]},
+};
+
+function feldHtml(f, wert) {
+  const id = "f_" + f.k, w = wert ?? "";
+  const wide = f.t === "textarea" ? " wide" : "";
+  let input;
+  if (f.t === "select") {
+    const opts = f.o(); if (w && !opts.includes(w)) opts.push(w);
+    input = `<select id="${id}">${opts.map(o => `<option${o === w ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+  } else if (f.t === "textarea") input = `<textarea id="${id}" rows="2">${esc(w)}</textarea>`;
+  else if (f.t === "number") input = `<input id="${id}" inputmode="decimal" value="${esc(w === "" ? "" : String(w).replace(".", ","))}">`;
+  else input = `<input id="${id}" type="${f.t || "text"}" value="${esc(w)}"${f.req ? " required" : ""}>`;
+  return `<label class="field${wide}">${esc(f.l)}${input}</label>`;
+}
+function leseFeld(f) {
+  const v = $("#f_" + f.k).value.trim();
+  if (f.t === "number") {
+    if (v === "") return null;
+    const n = Number(v.replace(/\./g, "").replace(",", "."));
+    if (isNaN(n)) throw new Error(`„${f.l}“ ist keine Zahl.`);
+    return n;
+  }
+  return v;
+}
+
+function bearbeiten(sammlung, index) {
+  const def = SAMMLUNGEN[sammlung], liste = S.daten[sammlung];
+  const neu = index == null;
+  const obj = neu ? {} : liste[index];
+  const form = $("#dlgForm");
+  form.innerHTML = `<h3>${esc(def.titel)} ${neu ? "anlegen" : "bearbeiten"}</h3>
+    <div class="grid">${def.felder.map(f => feldHtml(f, obj[f.k])).join("")}</div>
+    ${sammlung === "strahler" ? `<div class="calc" id="calc"></div>` : ""}
+    <div id="dlgErr" class="err"></div>
+    <div class="actions">
+      ${neu ? "" : `<button class="btn danger left" value="delete" formnovalidate>Löschen</button>`}
+      <button class="btn" value="cancel" formnovalidate>Abbrechen</button>
+      <button class="btn primary" value="ok">${neu ? "Anlegen" : "Übernehmen"}</button>
+    </div>`;
+  const dlg = $("#dlg");
+  const calc = () => {
+    if (sammlung !== "strahler") return;
+    try {
+      const tmp = {}; for (const f of def.felder) tmp[f.k] = leseFeld(f);
+      const h = aktivitaetGBq(tmp, heuteISO());
+      $("#calc").textContent = h == null ? "Aktivität heute: – (Eingang und Aktivität fehlen)" : `Aktivität heute: ${fmt(h)} GBq / ${fmt(h / GBQ_PRO_CI)} Ci`;
+    } catch { $("#calc").textContent = ""; }
+  };
+  form.oninput = calc; calc();
+  form.onsubmit = e => {
+    const action = e.submitter?.value;
+    if (action === "cancel") return;
+    if (action === "delete") {
+      if (!confirm(`${def.titel} wirklich löschen?`)) { e.preventDefault(); return; }
+      liste.splice(index, 1); geaendert(); return;
+    }
+    try {
+      const neuObj = { ...obj };
+      for (const f of def.felder) neuObj[f.k] = leseFeld(f);
+      if (def.prefix && !neuObj.id) neuObj.id = neueId(def.prefix);
+      if (neu) liste.push(neuObj); else liste[index] = neuObj;
+      geaendert();
+    } catch (err) { e.preventDefault(); $("#dlgErr").textContent = err.message; }
+  };
+  dlg.showModal();
+}
+
+function geaendert() { S.dirty = true; statusZeigen(); render(); }
+
+// ---------- Ansichten ----------
+const TABS = [["strahler", "Strahler"], ["summen", "Summen"], ["faellig", "Fällig"], ["pruefungen", "Geräteprüfung"], ["zubehoer", "Zubehör"], ["dosimeter", "Dosimeter"], ["einstellungen", "Einstellungen"]];
+
+function filterLeiste(mitStandort = true) {
+  return `<div class="toolbar">
+    ${mitStandort ? `<select data-filter="standort"><option value="">Alle Standorte</option>${S.daten.standorte.map(s => `<option${S.filter.standort === s ? " selected" : ""}>${esc(s)}</option>`).join("")}</select>` : ""}
+    <input data-filter="suche" type="search" placeholder="Suchen…" value="${esc(S.filter.suche)}" class="grow">
+  </div>`;
+}
+const passt = (o, felder) => {
+  if (S.filter.standort && o.standort && o.standort !== S.filter.standort) return false;
+  const q = S.filter.suche.toLowerCase();
+  return !q || felder.some(k => String(o[k] ?? "").toLowerCase().includes(q));
+};
+
+function tabelle(sammlung, spalten, opts = {}) {
+  const liste = S.daten[sammlung];
+  const idx = liste.map((o, i) => i).filter(i => !opts.filter || opts.filter(liste[i]));
+  if (opts.sort) idx.sort((a, b) => opts.sort(liste[a], liste[b]));
+  let gruppe = null;
+  const zeilen = idx.map(i => {
+    const o = liste[i]; let g = "";
+    if (opts.gruppe) { const gv = opts.gruppe(o); if (gv !== gruppe) { gruppe = gv; g = `<tr class="group"><td colspan="${spalten.length}">${esc(gv)}</td></tr>`; } }
+    return g + `<tr class="click" data-edit="${sammlung}" data-i="${i}">${spalten.map(c => `<td class="${c.num ? "num" : ""}">${c.html ? c.html(o) : esc(o[c.k])}</td>`).join("")}</tr>`;
+  }).join("");
+  return `<div class="tablewrap"><table><thead><tr>${spalten.map(c => `<th class="${c.num ? "num" : ""}">${esc(c.l)}</th>`).join("")}</tr></thead>
+    <tbody>${zeilen || `<tr><td colspan="${spalten.length}" class="muted">Keine Einträge</td></tr>`}</tbody></table></div>`;
+}
+const neuBtn = (sammlung, text) => `<button class="btn primary" data-new="${sammlung}">+ ${esc(text)}</button>`;
+
+const VIEWS = {
+  strahler() {
+    const heute = heuteISO(), fik = S.daten.fiktivesDatum;
+    const ordS = S.daten.standorte;
+    return `<div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Strahler</h2>${neuBtn("strahler", "Strahler")}</div>
+      ${filterLeiste()}
+      ${tabelle("strahler", [
+        { l: "Standort", k: "standort" }, { l: "Gerätenummer", k: "geraetenummer" }, { l: "Gerät", k: "geraet" }, { l: "Nuklid", k: "nuklid" },
+        { l: "heute (GBq)", num: 1, html: s => fmt(aktivitaetGBq(s, heute)) },
+        { l: "heute (Ci)", num: 1, html: s => { const a = aktivitaetGBq(s, heute); return a == null ? "" : fmt(a / GBQ_PRO_CI); } },
+        { l: `fiktiv ${fmtDatum(fik)} (GBq)`, num: 1, html: s => fmt(aktivitaetGBq(s, fik)) },
+        { l: "Eingang", html: s => fmtDatum(s.eingang) }, { l: "bei Eingang (GBq)", num: 1, html: s => fmt(s.aktivitaetEingangGBq) },
+        { l: "Strahler/HRQ-Nr.", k: "strahlerNr" }, { l: "Halter-Nr.", k: "halterNr" }, { l: "Kapsel Zul.", k: "kapselZul" }, { l: "Versandstück", k: "versandZul" }, { l: "Bemerkung", k: "bemerkung" },
+      ], { filter: s => passt(s, ["geraetenummer", "geraet", "nuklid", "strahlerNr", "halterNr", "bemerkung"]),
+           sort: (a, b) => ordS.indexOf(a.standort) - ordS.indexOf(b.standort) })}
+      <p class="hint">Zeile anklicken zum Bearbeiten. Aktivität = Eingangsaktivität × e^(−ln2/HWZ × Tage seit Eingang); 1 Ci = 37 GBq.</p></div>`;
+  },
+  summen() {
+    const rows = summen();
+    const meter = r => { if (r.auslastung == null) return ""; const p = r.auslastung; const c = p > 1 ? "bad" : p > 0.8 ? "warn" : ""; return `<div class="meter ${c}"><span style="width:${Math.min(100, p * 100)}%"></span></div>`; };
+    const anzahlPill = r => r.maxAnzahl == null ? r.anzahl : `<span class="pill ${r.anzahl > r.maxAnzahl ? "bad" : r.anzahl === r.maxAnzahl ? "warn" : "ok"}">${r.anzahl} / ${r.maxAnzahl}</span>`;
+    let gruppe = null;
+    const body = rows.map(r => {
+      const g = r.standort !== gruppe ? (gruppe = r.standort, `<tr class="group"><td colspan="8">${esc(r.standort)}</td></tr>`) : "";
+      const gi = S.daten.genehmigungen.findIndex(x => x.standort === r.standort && x.nuklid === r.nuklid);
+      return g + `<tr class="${gi >= 0 ? "click" : ""}" ${gi >= 0 ? `data-edit="genehmigungen" data-i="${gi}"` : ""}>
+        <td>${esc(r.nuklid)}</td><td class="num">${fmt(r.aktTBq, 3)}</td><td class="num">${fmt(r.fikTBq, 3)}</td>
+        <td class="num">${r.maxTBq == null ? `<span class="pill warn">keine Genehmigung</span>` : fmt(r.maxTBq, 3)}</td>
+        <td class="num">${r.auslastung == null ? "" : fmt(r.auslastung * 100, 0) + " %"}</td><td>${meter(r)}</td>
+        <td class="num">${r.auslastungFik == null ? "" : fmt(r.auslastungFik * 100, 0) + " %"}</td><td>${anzahlPill(r)}</td></tr>`;
+    }).join("");
+    return `<div class="card"><h2>Summen je Standort und Nuklid</h2>
+      <div class="tablewrap"><table><thead><tr><th>Nuklid</th><th class="num">aktuell (TBq)</th><th class="num">fiktiv ${fmtDatum(S.daten.fiktivesDatum)} (TBq)</th><th class="num">max. möglich (TBq)</th><th class="num">Auslastung</th><th></th><th class="num">Auslastung fiktiv</th><th>Anzahl / max.</th></tr></thead><tbody>${body}</tbody></table></div>
+      <p class="hint">Genehmigungswerte und fiktives Datum änderst du unter „Einstellungen“ oder per Klick auf die Zeile.</p></div>`;
+  },
+  faellig() {
+    const eintraege = [];
+    const add = (art, name, standort, ym, sammlung, i, inaktiv) => { if (ym && !inaktiv) eintraege.push({ art, name, standort, ym, sammlung, i }); };
+    S.daten.inspektionGeraete.forEach((g, i) => { add("1-Jahres-Prüfung", g.geraet, g.standort, g.pruefung1J, "inspektionGeraete", i, istInaktiv(g.status)); add("3-Jahres-Prüfung", g.geraet, g.standort, g.pruefung3J, "inspektionGeraete", i, istInaktiv(g.status)); });
+    S.daten.roehren.forEach((r, i) => add("5-Jahres-Prüfung Röhre", r.geraet, r.standort, r.pruefung5J, "roehren", i));
+    S.daten.zubehoer.forEach((z, i) => add(z.kategorie, z.bezeichnung + (z.info ? ` (${z.info})` : ""), z.standort, z.naechstePruefung, "zubehoer", i));
+    S.daten.personendosimeter.forEach((d, i) => add("Personendosimeter", `${d.geraet} ${d.nr} – ${d.nutzer}`, "", d.bis, "personendosimeter", i));
+    S.daten.ortsdosimeter.forEach((d, i) => add("Ortsdosimeter", `${d.geraet} ${d.nr}`, d.standort, d.bis, "ortsdosimeter", i));
+    const bis = 3;
+    const liste = eintraege.filter(e => faelligkeit(e.ym) <= bis).filter(e => passt(e, ["art", "name"])).sort((a, b) => a.ym.localeCompare(b.ym));
+    const ueber = liste.filter(e => faelligkeit(e.ym) < 0).length;
+    return `<div class="kpis"><div class="kpi"><b style="color:var(--bad)">${ueber}</b><span>überfällig</span></div>
+      <div class="kpi"><b style="color:var(--warn)">${liste.length - ueber}</b><span>fällig in den nächsten ${bis} Monaten</span></div></div>
+      <div class="card"><h2>Überfällig und bald fällig</h2>${filterLeiste()}
+      <div class="tablewrap"><table><thead><tr><th>fällig</th><th>Art</th><th>Gegenstand</th><th>Standort</th></tr></thead><tbody>
+      ${liste.map(e => `<tr class="click" data-edit="${e.sammlung}" data-i="${e.i}"><td>${faelligPill(e.ym)}</td><td>${esc(e.art)}</td><td>${esc(e.name)}</td><td>${esc(e.standort)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nichts fällig</td></tr>`}
+      </tbody></table></div><p class="hint">Stillgelegte und leere Geräte sind ausgeblendet. Einträge ohne Prüftermin erscheinen hier nicht.</p></div>`;
+  },
+  pruefungen() {
+    const ordS = S.daten.standorte;
+    return `<div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Geräteprüfung (Strahlengeräte)</h2>${neuBtn("inspektionGeraete", "Gerät")}</div>
+      ${filterLeiste()}
+      ${tabelle("inspektionGeraete", [
+        { l: "Gerät", k: "geraet" }, { l: "Standort", k: "standort" },
+        { l: "1-Jahres", html: g => faelligPill(g.pruefung1J, istInaktiv(g.status)) }, { l: "3-Jahres", html: g => faelligPill(g.pruefung3J, istInaktiv(g.status)) },
+        { l: "Status", html: g => g.status ? `<span class="pill muted">${esc(g.status)}</span>` : "" }, { l: "Bemerkung", k: "bemerkung" },
+      ], { filter: g => passt(g, ["geraet", "status", "bemerkung"]), sort: (a, b) => istInaktiv(a.status) - istInaktiv(b.status) || ordS.indexOf(a.standort) - ordS.indexOf(b.standort) })}</div>
+      <div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Röntgenröhren</h2>${neuBtn("roehren", "Röhre")}</div>
+      ${tabelle("roehren", [{ l: "Röhre", k: "geraet" }, { l: "Standort", k: "standort" }, { l: "5-Jahres", html: r => faelligPill(r.pruefung5J) }, { l: "Bemerkung", k: "bemerkung" }],
+        { filter: r => passt(r, ["geraet", "bemerkung"]) })}</div>`;
+  },
+  zubehoer() {
+    const kats = SAMMLUNGEN.zubehoer.felder.find(f => f.k === "kategorie").o();
+    const ordS = S.daten.standorte;
+    return `<div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Zubehör</h2>${neuBtn("zubehoer", "Zubehör")}</div>
+      ${filterLeiste()}
+      ${tabelle("zubehoer", [{ l: "Bezeichnung", k: "bezeichnung" }, { l: "Länge / Typ", k: "info" }, { l: "Standort", k: "standort" }, { l: "nächste Prüfung", html: z => faelligPill(z.naechstePruefung) }, { l: "Bemerkung", k: "bemerkung" }],
+        { filter: z => passt(z, ["bezeichnung", "info", "kategorie", "bemerkung"]), gruppe: z => z.kategorie,
+          sort: (a, b) => kats.indexOf(a.kategorie) - kats.indexOf(b.kategorie) || ordS.indexOf(a.standort) - ordS.indexOf(b.standort) })}</div>`;
+  },
+  dosimeter() {
+    return `<div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Personendosimeter</h2>${neuBtn("personendosimeter", "Dosimeter")}</div>
+      ${filterLeiste(false)}
+      ${tabelle("personendosimeter", [{ l: "Gerät", k: "geraet" }, { l: "Nr.", k: "nr" }, { l: "Nutzer", k: "nutzer" }, { l: "gültig bis", html: d => faelligPill(d.bis) }, { l: "Bemerkung", k: "bemerkung" }],
+        { filter: d => passt(d, ["geraet", "nr", "nutzer", "bemerkung"]) })}</div>
+      <div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Ortsdosimeter</h2>${neuBtn("ortsdosimeter", "Dosimeter")}</div>
+      ${tabelle("ortsdosimeter", [{ l: "Gerät", k: "geraet" }, { l: "Nr.", k: "nr" }, { l: "Standort", k: "standort" }, { l: "gültig bis", html: d => faelligPill(d.bis) }, { l: "Bemerkung", k: "bemerkung" }],
+        { filter: d => passt({ ...d, standort: "" }, ["geraet", "nr", "standort", "bemerkung"]) })}</div>`;
+  },
+  einstellungen() {
+    return `<div class="card"><h2>Allgemein</h2><div class="grid">
+        <label class="field">Fiktives Datum (für Planungsrechnung)<input type="date" id="setFik" value="${esc(S.daten.fiktivesDatum)}"></label>
+        <label class="field">Standorte (durch Komma getrennt)<input id="setStandorte" value="${esc(S.daten.standorte.join(", "))}"></label>
+        <label class="field">Titel<input id="setTitel" value="${esc(S.daten.titel)}"></label>
+      </div></div>
+      <div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Nuklide</h2>${neuBtn("nuklide", "Nuklid")}</div>
+      ${tabelle("nuklide", [{ l: "Nuklid", k: "name" }, { l: "Halbwertszeit (Tage)", num: 1, html: n => fmt(n.hwzTage, 3) }])}</div>
+      <div class="card"><div class="toolbar"><h2 style="margin:0" class="grow">Genehmigungswerte</h2>${neuBtn("genehmigungen", "Wert")}</div>
+      ${tabelle("genehmigungen", [{ l: "Standort", k: "standort" }, { l: "Nuklid", k: "nuklid" }, { l: "max. möglich (TBq)", num: 1, html: g => fmt(g.maxTBq, 3) }, { l: "max. Anzahl", num: 1, html: g => g.maxAnzahl ?? "" }])}</div>`;
+  },
+};
+
+function render() {
+  if (!S.daten) return;
+  $("#titel").textContent = S.daten.titel || "Strahlerverwaltung";
+  $("#tabs").innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? "active" : ""}">${l}</button>`).join("");
+  const fokus = document.activeElement?.dataset?.filter;
+  $("#app").innerHTML = VIEWS[S.tab]();
+  if (fokus) { const el = $(`[data-filter="${fokus}"]`); if (el) { el.focus(); if (el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length); } }
+}
+
+function statusZeigen() {
+  const st = $("#status");
+  const q = S.quelle === "github" ? `${S.cfg.repo} (${S.cfg.branch})` : "lokale Datei – Speichern nicht möglich";
+  st.textContent = S.dirty ? "Ungespeicherte Änderungen" : q;
+  st.className = "status" + (S.dirty ? " dirty" : "");
+  $("#btnSave").disabled = !S.dirty || S.quelle !== "github";
+}
+
+// ---------- GitHub ----------
+function b64ToUtf8(b64) { const bin = atob(b64.replace(/\s/g, "")); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); }
+function utf8ToB64(str) { const bytes = new TextEncoder().encode(str); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(bin); }
+async function gh(method, url, body) {
+  const res = await fetch("https://api.github.com" + url, {
+    method, headers: { Authorization: "Bearer " + S.cfg.token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined, cache: "no-store",
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const e = new Error(res.status === 401 ? "Token ungültig oder abgelaufen." : res.status === 404 ? "Repository oder Datei nicht gefunden (oder das Token hat keinen Zugriff darauf)." : res.status === 409 ? "Die Datei wurde inzwischen woanders geändert." : `GitHub-Fehler ${res.status}: ${data.message || ""}`);
+    e.status = res.status; throw e;
+  }
+  return data;
+}
+const contentsUrl = () => `/repos/${S.cfg.repo}/contents/${S.cfg.path.split("/").map(encodeURIComponent).join("/")}`;
+async function laden() {
+  const d = await gh("GET", contentsUrl() + "?ref=" + encodeURIComponent(S.cfg.branch));
+  S.daten = JSON.parse(b64ToUtf8(d.content)); S.sha = d.sha; S.quelle = "github"; S.dirty = false;
+}
+async function speichern() {
+  const msg = prompt("Kurze Beschreibung der Änderung (für den Verlauf):", "Daten aktualisiert");
+  if (msg === null) return;
+  $("#btnSave").disabled = true; $("#btnSave").textContent = "Speichere…";
+  try {
+    const inhalt = JSON.stringify(S.daten, null, 2) + "\n";
+    const r = await gh("PUT", contentsUrl(), { message: msg || "Daten aktualisiert", content: utf8ToB64(inhalt), sha: S.sha, branch: S.cfg.branch });
+    S.sha = r.content.sha; S.dirty = false; toast("Gespeichert. Die Google-Sheets-Ansicht wird in 1–2 Minuten aktualisiert.");
+  } catch (e) {
+    alert("Speichern fehlgeschlagen: " + e.message + (e.status === 409 ? "\n\nLade die Seite neu (⋯ → Neu laden). Deine ungespeicherten Änderungen gehen dabei verloren – lade sie vorher ggf. als Datei herunter." : ""));
+  } finally { $("#btnSave").textContent = "Speichern"; statusZeigen(); }
+}
+
+function appZeigen() {
+  $("#login").classList.add("hidden"); $("#app").classList.remove("hidden"); $("#tabs").classList.remove("hidden");
+  $("#btnSave").classList.remove("hidden"); $("#btnMenu").classList.remove("hidden");
+  for (const k of ["nuklide", "genehmigungen", "standorte", "strahler", "personendosimeter", "ortsdosimeter", "inspektionGeraete", "roehren", "zubehoer"]) S.daten[k] ??= [];
+  statusZeigen(); render();
+}
+async function verbinden() {
+  $("#loginErr").textContent = "";
+  S.token = $("#inToken").value.trim();
+  S.cfg = cfg();
+  if (!S.cfg.token) { $("#loginErr").textContent = "Bitte ein Token eingeben."; return; }
+  $("#btnLogin").disabled = true;
+  try {
+    await laden();
+    store.set("gv_cfg", JSON.stringify({ repo: S.cfg.repo, branch: S.cfg.branch, path: S.cfg.path }));
+    if ($("#inRemember").checked) store.set("gv_token", S.cfg.token); else store.del("gv_token");
+    appZeigen();
+  } catch (e) { $("#loginErr").textContent = e.message; }
+  finally { $("#btnLogin").disabled = false; }
+}
+
+// ---------- Ereignisse ----------
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-tab],[data-edit],[data-new]");
+  if (!t) return;
+  if (t.dataset.tab) { S.tab = t.dataset.tab; S.filter.suche = ""; render(); window.scrollTo(0, 0); }
+  else if (t.dataset.edit) bearbeiten(t.dataset.edit, +t.dataset.i);
+  else if (t.dataset.new) bearbeiten(t.dataset.new, null);
+});
+document.addEventListener("input", e => {
+  const f = e.target.dataset?.filter;
+  if (f) { S.filter[f] = e.target.value; render(); }
+});
+document.addEventListener("change", e => {
+  const id = e.target.id;
+  if (id === "setFik") { S.daten.fiktivesDatum = e.target.value; geaendert(); }
+  if (id === "setTitel") { S.daten.titel = e.target.value.trim(); geaendert(); }
+  if (id === "setStandorte") { S.daten.standorte = e.target.value.split(",").map(s => s.trim()).filter(Boolean); geaendert(); }
+});
+$("#btnLogin").onclick = verbinden;
+$("#inToken").addEventListener("keydown", e => { if (e.key === "Enter") verbinden(); });
+$("#btnSave").onclick = speichern;
+$("#inFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { S.daten = JSON.parse(await f.text()); S.quelle = "datei"; S.dirty = false; S.cfg = cfg(); appZeigen(); }
+  catch (err) { $("#loginErr").textContent = "Datei konnte nicht gelesen werden: " + err.message; }
+};
+$("#btnMenu").onclick = () => $("#dlgMenu").showModal();
+$("#dlgMenu").addEventListener("close", async () => {
+  const v = $("#dlgMenu").returnValue;
+  if (v === "export") {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(S.daten, null, 2)], { type: "application/json" }));
+    a.download = `geraete-${heuteISO()}.json`; a.click();
+  } else if (v === "reload") {
+    if (S.dirty && !confirm("Ungespeicherte Änderungen verwerfen?")) return;
+    if (S.quelle === "github") { try { await laden(); statusZeigen(); render(); toast("Neu geladen."); } catch (e) { alert(e.message); } }
+  } else if (v === "logout") {
+    if (S.dirty && !confirm("Ungespeicherte Änderungen verwerfen?")) return;
+    store.del("gv_token"); location.reload();
+  }
+});
+window.addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+// Gespeicherte Einstellungen übernehmen und ggf. automatisch verbinden
+try { const c = JSON.parse(store.get("gv_cfg") || "null"); if (c) { $("#inRepo").value = c.repo; $("#inBranch").value = c.branch; $("#inPath").value = c.path; } } catch {}
+const gespeichertesToken = store.get("gv_token");
+if (gespeichertesToken) { $("#inToken").value = gespeichertesToken; verbinden(); }
+</script>
+</body>
+</html>

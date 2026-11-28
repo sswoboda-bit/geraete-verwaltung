@@ -173,7 +173,8 @@ function summen() {
     const liste = S.daten.strahler.filter(s => s.nuklid === g.nuklid && (g.standort === "Gesamt" || s.standort === g.standort));
     const akt = liste.reduce((a, s) => a + (aktivitaetGBq(s, heute) || 0), 0) / 1000;
     const fikt = liste.reduce((a, s) => a + (aktivitaetGBq(s, fik) || 0), 0) / 1000;
-    rows.push({ ...g, aktTBq: akt, fikTBq: fikt, anzahl: liste.length, auslastung: g.maxTBq ? akt / g.maxTBq : null, auslastungFik: g.maxTBq ? fikt / g.maxTBq : null });
+    const lief = liste.reduce((a, s) => a + (Number(s.aktivitaetEingangGBq) || 0), 0) / 1000;
+    rows.push({ ...g, aktTBq: akt, fikTBq: fikt, liefTBq: lief, anzahl: liste.length, auslastung: g.maxTBq ? akt / g.maxTBq : null, auslastungFik: g.maxTBq ? fikt / g.maxTBq : null, auslastungLief: g.maxTBq ? lief / g.maxTBq : null });
   }
   const ord = [...S.daten.standorte, "Gesamt"];
   const nOrd = S.daten.nuklide.map(n => n.name);
@@ -356,17 +357,18 @@ const VIEWS = {
     const anzahlPill = r => r.maxAnzahl == null ? r.anzahl : `<span class="pill ${r.anzahl > r.maxAnzahl ? "bad" : r.anzahl === r.maxAnzahl ? "warn" : "ok"}">${r.anzahl} / ${r.maxAnzahl}</span>`;
     let gruppe = null;
     const body = rows.map(r => {
-      const g = r.standort !== gruppe ? (gruppe = r.standort, `<tr class="group"><td colspan="8">${esc(r.standort)}</td></tr>`) : "";
+      const g = r.standort !== gruppe ? (gruppe = r.standort, `<tr class="group"><td colspan="10">${esc(r.standort)}</td></tr>`) : "";
       const gi = S.daten.genehmigungen.findIndex(x => x.standort === r.standort && x.nuklid === r.nuklid);
       return g + `<tr class="${gi >= 0 ? "click" : ""}" ${gi >= 0 ? `data-edit="genehmigungen" data-i="${gi}"` : ""}>
-        <td>${esc(r.nuklid)}</td><td class="num">${fmt(r.aktTBq, 3)}</td><td class="num">${fmt(r.fikTBq, 3)}</td>
+        <td>${esc(r.nuklid)}</td><td class="num">${fmt(r.aktTBq, 3)}</td><td class="num">${fmt(r.fikTBq, 3)}</td><td class="num">${fmt(r.liefTBq, 3)}</td>
         <td class="num">${r.maxTBq == null ? `<span class="pill warn">keine Genehmigung</span>` : fmt(r.maxTBq, 3)}</td>
         <td class="num">${r.auslastung == null ? "" : fmt(r.auslastung * 100, 0) + " %"}</td><td>${meter(r)}</td>
-        <td class="num">${r.auslastungFik == null ? "" : fmt(r.auslastungFik * 100, 0) + " %"}</td><td>${anzahlPill(r)}</td></tr>`;
+        <td class="num">${r.auslastungFik == null ? "" : fmt(r.auslastungFik * 100, 0) + " %"}</td>
+        <td class="num">${r.auslastungLief == null ? "" : `<span class="pill ${r.auslastungLief > 1 ? "bad" : r.auslastungLief > 0.8 ? "warn" : "ok"}">${fmt(r.auslastungLief * 100, 0)} %</span>`}</td><td>${anzahlPill(r)}</td></tr>`;
     }).join("");
     return `<div class="card"><h2>Summen je Standort und Nuklid</h2>
-      <div class="tablewrap"><table><thead><tr><th>Nuklid</th><th class="num">aktuell (TBq)</th><th class="num">fiktiv ${fmtDatum(S.daten.fiktivesDatum)} (TBq)</th><th class="num">max. möglich (TBq)</th><th class="num">Auslastung</th><th></th><th class="num">Auslastung fiktiv</th><th>Anzahl / max.</th></tr></thead><tbody>${body}</tbody></table></div>
-      <p class="hint">Genehmigungswerte und fiktives Datum änderst du unter „Einstellungen“ oder per Klick auf die Zeile.</p></div>`;
+      <div class="tablewrap"><table><thead><tr><th>Nuklid</th><th class="num">aktuell (TBq)</th><th class="num">fiktiv ${fmtDatum(S.daten.fiktivesDatum)} (TBq)</th><th class="num">Lieferaktivität (TBq)</th><th class="num">max. möglich (TBq)</th><th class="num">Auslastung</th><th></th><th class="num">Auslastung fiktiv</th><th class="num">Auslastung Lieferung</th><th>Anzahl / max.</th></tr></thead><tbody>${body}</tbody></table></div>
+      <p class="hint">„Lieferaktivität“ = Summe der Aktivitäten bei Eingang (ohne Abklingen) – so wird die Gesamtaktivität laut Genehmigungsbescheid gezählt. Beim Quellentausch kommt bis zur Rückgabe die Restaktivität der alten Quelle hinzu.<br>Genehmigungswerte und fiktives Datum änderst du unter „Einstellungen“ oder per Klick auf die Zeile.</p></div>`;
   },
   faellig() {
     const eintraege = [];

@@ -323,6 +323,8 @@ const ort = code => (D().standortNamen || {})[code] || code || "–";
 const nkVar = n => ({ Ir192: "--nk-ir", Se75: "--nk-se", Co60: "--nk-co", Cs137: "--nk-cs" }[n] || "--nk-x");
 const nkBadge = n => `<span class="nk" style="--c:var(${nkVar(n)})">${n ? esc(n.replace(/^([A-Za-z]+)(\d+)$/, "$1-$2")) : "–"}</span>`;
 const inaktiv = st => /stillgelegt|leer/i.test(st || "");
+const naechsterTermin = o => [o.pruefung1J, o.pruefung3J].filter(Boolean).sort()[0] || "";
+const unklar = o => (inaktiv(o.status) || !naechsterTermin(o)) ? 1 : 0;
 const STATUS = [["", "In Benutzung"], ["Leihgerät", "Leihgerät (in Benutzung)"], ["nicht bestückt", "Nicht bestückt"], ["ungeklärt", "Ungeklärt"], ["zurückgegeben", "Zurückgegeben / abgegeben"]];
 const weg = s => s.status === "zurückgegeben";                                   // zählt nirgends mehr
 const zaehlt = s => !["zurückgegeben", "nicht bestückt", "ungeklärt"].includes(s.status || ""); // zählt bei der Anzahl
@@ -533,12 +535,14 @@ const V = {
     let inhalt = "";
     if (tab === "geraete") {
       const l = D().inspektionGeraete.map((o, i) => ({ o, i })).filter(({ o }) => stf(o) && treffer(o, ["geraet", "status", "bemerkung"]) && (ff === "alle" || (!inaktiv(o.status) && (pass(o.pruefung1J) || pass(o.pruefung3J)))))
-        .sort((a, b) => inaktiv(a.o.status) - inaktiv(b.o.status));
+        // nach nächster Fälligkeit; Unklare (stillgelegt, leer oder ohne Termin) ganz unten
+        .sort((a, b) => unklar(a.o) - unklar(b.o) || (naechsterTermin(a.o) || "9999").localeCompare(naechsterTermin(b.o) || "9999"));
       inhalt = `<div class="card"><ul class="list">${l.map(({ o, i }) => `<li class="row plain${inaktiv(o.status) ? " dim" : ""}" data-act="edit" data-coll="inspektionGeraete" data-i="${i}">
         <div class="main"><div class="t">${esc(o.geraet)} ${o.status ? `<span class="badge">${esc(o.status)}</span>` : ""}</div><div class="s">${esc(ort(o.standort))}${o.bemerkung ? " · " + esc(o.bemerkung) : ""}</div></div>
         <div class="act duepills">${inaktiv(o.status) ? `<span class="hint">keine Prüfung nötig</span>` : duePill(o.pruefung1J, { lbl: "1-Jahres", coll: "inspektionGeraete", i, feld: "pruefung1J", n: 12 }) + duePill(o.pruefung3J, { lbl: "3-Jahres", coll: "inspektionGeraete", i, feld: "pruefung3J", n: 36 })}</div></li>`).join("") || `<li class="empty">Keine Einträge</li>`}</ul></div>`;
     } else if (tab === "roehren") {
-      const l = D().roehren.map((o, i) => ({ o, i })).filter(({ o }) => stf(o) && treffer(o, ["geraet", "bemerkung"]) && pass(o.pruefung5J));
+      const l = D().roehren.map((o, i) => ({ o, i })).filter(({ o }) => stf(o) && treffer(o, ["geraet", "bemerkung"]) && pass(o.pruefung5J))
+        .sort((a, b) => (a.o.pruefung5J || "9999").localeCompare(b.o.pruefung5J || "9999"));
       inhalt = `<div class="card"><ul class="list">${l.map(({ o, i }) => `<li class="row plain" data-act="edit" data-coll="roehren" data-i="${i}"><div class="main"><div class="t">${esc(o.geraet)}</div><div class="s">${esc(ort(o.standort))}</div></div>
         <div class="act duepills">${duePill(o.pruefung5J, { lbl: "5-Jahres", coll: "roehren", i, feld: "pruefung5J", n: 60 })}</div></li>`).join("") || `<li class="empty">Keine Einträge</li>`}</ul></div>`;
     } else {

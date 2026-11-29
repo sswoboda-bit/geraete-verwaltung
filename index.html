@@ -134,6 +134,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .due.ok { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
 .due.none, .due.plain { padding-right: 10px; }
 .due.none { color: var(--faint); }
+.due.stumm { color: var(--muted); font-weight: 500; }
 .due .done { border: 0; background: rgba(127,127,127,.14); color: inherit; height: 22px; padding: 0 7px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 650; }
 .due .done:hover { background: rgba(127,127,127,.3); }
 .due .done svg { width: 14px; height: 14px; stroke-width: 2.6; }
@@ -539,7 +540,7 @@ const V = {
         .sort((a, b) => unklar(a.o) - unklar(b.o) || (naechsterTermin(a.o) || "9999").localeCompare(naechsterTermin(b.o) || "9999"));
       inhalt = `<div class="card"><ul class="list">${l.map(({ o, i }) => `<li class="row plain${inaktiv(o.status) ? " dim" : ""}" data-act="edit" data-coll="inspektionGeraete" data-i="${i}">
         <div class="main"><div class="t">${esc(o.geraet)} ${o.status ? `<span class="badge">${esc(o.status)}</span>` : ""}</div><div class="s">${esc(ort(o.standort))}${o.bemerkung ? " · " + esc(o.bemerkung) : ""}</div></div>
-        <div class="act duepills">${inaktiv(o.status) ? `<span class="hint">keine Prüfung nötig</span>` : duePill(o.pruefung1J, { lbl: "1-Jahres", coll: "inspektionGeraete", i, feld: "pruefung1J", n: 12 }) + duePill(o.pruefung3J, { lbl: "3-Jahres", coll: "inspektionGeraete", i, feld: "pruefung3J", n: 36 })}</div></li>`).join("") || `<li class="empty">Keine Einträge</li>`}</ul></div>`;
+        <div class="act duepills">${inaktiv(o.status) ? (naechsterTermin(o) ? [["1-Jahres", o.pruefung1J], ["3-Jahres", o.pruefung3J]].map(([l, ym]) => `<span class="due plain stumm"><span class="lbl">${l}</span>${ym ? fmtMonat(ym) : "–"}</span>`).join("") : `<span class="hint">keine Prüftermine hinterlegt</span>`) : duePill(o.pruefung1J, { lbl: "1-Jahres", coll: "inspektionGeraete", i, feld: "pruefung1J", n: 12 }) + duePill(o.pruefung3J, { lbl: "3-Jahres", coll: "inspektionGeraete", i, feld: "pruefung3J", n: 36 })}</div></li>`).join("") || `<li class="empty">Keine Einträge</li>`}</ul></div>`;
     } else if (tab === "roehren") {
       const l = D().roehren.map((o, i) => ({ o, i })).filter(({ o }) => stf(o) && treffer(o, ["geraet", "bemerkung"]) && pass(o.pruefung5J))
         .sort((a, b) => (a.o.pruefung5J || "9999").localeCompare(b.o.pruefung5J || "9999"));

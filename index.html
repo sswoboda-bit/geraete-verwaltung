@@ -470,7 +470,9 @@ const V = {
     };
     const gesamt = nuklide.filter(n => genehmigung("Gesamt", n)).map(n => { const s = summe("Gesamt", n, tag), g = genehmigung("Gesamt", n); return nkZeile(n, s.liefTBq, g.maxTBq, s.anzahl, g.maxAnzahl, 2, s.offen); }).join("");
     const bezug = D().strahler.filter(s => !weg(s) && s.bezugswert).length;
-    const naechste = [...ueber, ...bald].slice(0, 7);
+    // Strahlengeräte zuerst, dann Röhren, dann Zubehör – jeweils nach Fälligkeit
+    const prio = c => ({ inspektionGeraete: 0, roehren: 1, zubehoer: 2 }[c] ?? 3);
+    const naechste = [...ueber, ...bald].sort((a, b) => prio(a.coll) - prio(b.coll) || a.ym.localeCompare(b.ym)).slice(0, 7);
     return `<div class="pagehead"><div><h2>Übersicht</h2><p>${fik ? `Simulation zum ${fmtDatum(tag)}` : `Stand heute, ${fmtDatum(heuteISO())}`}</p></div><span class="sp"></span>${simCtl()}</div>${simBanner()}
       <div class="kpis">
         <button class="card kpi" data-act="nav" data-v="strahler"><div class="v num">${fmt(gesTBq, 2)} <span style="font-size:15px;font-weight:600">TBq</span></div><div class="l">${fik ? `Aktivität am ${fmtDatum(tag)}` : "Aktivität heute"} · ${mitQuelle} Strahler</div></button>

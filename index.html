@@ -329,7 +329,10 @@ const unklar = o => (inaktiv(o.status) || !naechsterTermin(o)) ? 1 : 0;
 const STATUS = [["", "In Benutzung"], ["Leihgerät", "Leihgerät (in Benutzung)"], ["nicht bestückt", "Nicht bestückt"], ["ungeklärt", "Ungeklärt"], ["zurückgegeben", "Zurückgegeben / abgegeben"]];
 const weg = s => s.status === "zurückgegeben";                                   // zählt nirgends mehr
 const zaehlt = s => !["zurückgegeben", "nicht bestückt", "ungeklärt"].includes(s.status || ""); // zählt bei der Anzahl
-const statusBadge = s => ({ "Leihgerät": `<span class="badge info">Leihgerät</span>`, "ungeklärt": `<span class="badge warn">ungeklärt</span>`,
+const einzelUeber = s => !s.aktivitaetEingangGBq || weg(s) ? [] : D().genehmigungen.filter(g => g.nuklid === s.nuklid && (g.standort === s.standort || g.standort === "Gesamt")
+  && g.maxEinzelTBq && s.aktivitaetEingangGBq / 1000 > g.maxEinzelTBq + 1e-9);
+const einzelBadge = s => einzelUeber(s).map(g => `<span class="badge bad" title="Lieferaktivität ${fmt(s.aktivitaetEingangGBq)} GBq überschreitet die max. Einzelaktivität ${fmtMax(g.maxEinzelTBq)} TBq (${esc(g.bescheid || (g.standort === "Gesamt" ? "Gesamtgenehmigung" : ort(g.standort)))})">&gt; Einzelaktivität ${g.standort === "Gesamt" ? "gesamt" : esc(ort(g.standort))}</span>`).join(" ");
+const statusBadge = s => einzelBadge(s) + " " + ({ "Leihgerät": `<span class="badge info">Leihgerät</span>`, "ungeklärt": `<span class="badge warn">ungeklärt</span>`,
   "nicht bestückt": `<span class="badge">nicht bestückt</span>`, "zurückgegeben": `<span class="badge">zurückgegeben</span>` }[s.status] || "") + (s.bezugswert ? ` <span class="badge" title="Aktivität nur als Bezugswert bekannt – Lieferdaten fehlen">Bezugswert</span>` : "");
 
 // ================= Berechnungen =================
@@ -389,7 +392,8 @@ const COLL = {
   personendosimeter: { t: "Personendosimeter", p: "p", name: o => `${o.nutzer || "–"} (${o.nr})`, gruppen: [["Dosimeter", [{ k: "nutzer", l: "Nutzer" }, { k: "nr", l: "Nummer", req: 1 }, { k: "geraet", l: "Gerät" }, { k: "bis", l: "Gültig bis", t: "month" }]], ["Sonstiges", [{ k: "bemerkung", l: "Bemerkung", t: "area" }]]] },
   ortsdosimeter: { t: "Ortsdosimeter", p: "o", name: o => `${o.geraet} (${o.nr})`, gruppen: [["Dosimeter", [{ k: "geraet", l: "Gerät" }, { k: "nr", l: "Nummer", req: 1 }, { k: "standort", l: "Standort" }, { k: "bis", l: "Gültig bis", t: "month" }]], ["Sonstiges", [{ k: "bemerkung", l: "Bemerkung", t: "area" }]]] },
   genehmigungen: { t: "Genehmigungswert", p: "", name: o => `${o.standort === "Gesamt" ? "Gesamt" : ort(o.standort)} · ${o.nuklid}`, gruppen: [["Genehmigung", [{ k: "standort", l: "Gilt für", t: "select", o: opts.standortG }, { k: "nuklid", l: "Nuklid", t: "select", o: opts.nuklid },
-    { k: "maxTBq", l: "max. Gesamtaktivität (TBq)", t: "num" }, { k: "maxAnzahl", l: "max. Anzahl Strahler", t: "num" }]]] },
+    { k: "maxTBq", l: "max. Gesamtaktivität (TBq)", t: "num" }, { k: "maxAnzahl", l: "max. Anzahl Strahler", t: "num" },
+    { k: "maxEinzelTBq", l: "max. Einzelaktivität (TBq)", t: "num" }, { k: "bescheid", l: "Bescheid", t: "area" }]]] },
   nuklide: { t: "Nuklid", p: "", name: o => o.name, gruppen: [["Nuklid", [{ k: "name", l: "Bezeichnung (z. B. Ir192)", req: 1 }, { k: "hwzTage", l: "Halbwertszeit (Tage)", t: "num" }]]] },
 };
 
@@ -462,6 +466,7 @@ const V = {
     const mitQuelle = D().strahler.filter(s => !weg(s) && aktGBq(s, tag) != null).length;
     const gesTBq = D().strahler.filter(s => !weg(s)).reduce((a, s) => a + (aktGBq(s, tag) || 0), 0) / 1000;
     const ungeklaert = D().strahler.filter(s => s.status === "ungeklärt").length;
+    const ueberEinzel = D().strahler.filter(s => einzelUeber(s).length);
     const nuklide = D().nuklide.map(n => n.name);
     const karte = st => {
       const zeilen = nuklide.filter(n => D().strahler.some(s => s.standort === st && s.nuklid === n && !weg(s)) || genehmigung(st, n))
@@ -484,6 +489,7 @@ const V = {
         <button class="card kpi ${dosiBald().length ? "warn" : ""}" data-act="nav" data-v="dosimeter"><div class="v num">${dosiBald().length}</div><div class="l">Dosimeter laufen bald ab</div></button>
         <button class="card kpi ${ungeklaert ? "warn" : ""}" data-act="zuUngeklaert"><div class="v num">${ungeklaert}</div><div class="l">Geräte ungeklärt</div></button>
       </div>
+      ${ueberEinzel.length ? `<div class="simbanner" style="border-color:var(--bad);background:var(--bad-soft)">⚠ <span><b style="color:var(--bad)">Max. Einzelaktivität überschritten:</b> ${ueberEinzel.map(s => `<a href="#" data-act="edit" data-coll="strahler" data-i="${D().strahler.indexOf(s)}">${esc(s.geraetenummer)}</a> (${fmt(s.aktivitaetEingangGBq / 1000, 3)} TBq)`).join(", ")}</span></div>` : ""}
       <div class="section-t">Aktivität und Auslastung je Standort</div>
       <div class="grid-cards">${D().standorte.map(karte).join("")}</div>
       <div class="grid-cards" style="margin-top:16px">
@@ -582,15 +588,17 @@ const V = {
     const gen = [...D().standorte, "Gesamt"].map(st => {
       const zeilen = D().genehmigungen.map((g, i) => ({ g, i })).filter(x => x.g.standort === st);
       if (!zeilen.length) return "";
-      return `<tr><th colspan="4" style="padding-top:14px;color:var(--text)">${esc(st === "Gesamt" ? "Gesamtgenehmigung" : ort(st))}</th></tr>` + zeilen.map(({ g, i }) => `<tr><td style="width:70px">${nkBadge(g.nuklid)}</td>
+      const besch = zeilen.find(x => x.g.bescheid)?.g.bescheid;
+      return `<tr><th colspan="5" style="padding-top:14px;color:var(--text)">${esc(st === "Gesamt" ? "Gesamtgenehmigung" : ort(st))}${besch ? `<div class="hint" style="font-weight:400">${esc(besch)}</div>` : ""}</th></tr>` + zeilen.map(({ g, i }) => `<tr><td style="width:70px">${nkBadge(g.nuklid)}</td>
         <td>${inl(`data-set="gen" data-i="${i}" data-k="maxTBq" inputmode="decimal" placeholder="TBq"`, g.maxTBq == null ? "" : String(g.maxTBq).replace(".", ","))}</td>
         <td>${inl(`data-set="gen" data-i="${i}" data-k="maxAnzahl" inputmode="numeric" placeholder="Anzahl"`, g.maxAnzahl ?? "")}</td>
+        <td>${inl(`data-set="gen" data-i="${i}" data-k="maxEinzelTBq" inputmode="decimal" placeholder="TBq"`, g.maxEinzelTBq == null ? "" : String(g.maxEinzelTBq).replace(".", ","))}</td>
         <td style="width:40px"><button class="iconbtn" title="Wert entfernen" data-act="delGen" data-i="${i}">${ico("trash")}</button></td></tr>`).join("");
     }).join("");
     return `<div class="pagehead"><div><h2>Einstellungen</h2><p>Änderungen werden wie alles andere über „Speichern“ übernommen.</p></div></div>
       <div class="settings-grid">
         <div class="card"><div class="card-h"><h3>Genehmigungswerte</h3><span class="sp"></span><button class="btn sm" data-act="neu" data-coll="genehmigungen">${ico("plus")} Wert</button></div><div class="card-b">
-          <table class="formtable"><tr><th></th><th>max. Gesamtaktivität (TBq)</th><th>max. Anzahl</th><th></th></tr>${gen}</table></div></div>
+          <table class="formtable"><tr><th></th><th>max. Gesamt (TBq)</th><th>max. Anzahl</th><th>max. Einzel (TBq)</th><th></th></tr>${gen}</table></div></div>
         <div style="display:grid;gap:16px">
           <div class="card"><div class="card-h"><h3>Allgemein</h3></div><div class="card-b fgrid">
             <label class="f w">Titel<input class="inl" data-set="titel" value="${esc(D().titel)}"></label>
@@ -793,7 +801,7 @@ document.addEventListener("change", e => {
   else if (set === "ortname") { D().standortNamen[el.dataset.v] = v || el.dataset.v; geaendert(`Standortname ${el.dataset.v}: ${v}`); }
   else if (set === "hwz") { const n = parseZahl(v); if (!n) { toast("Bitte eine gültige Halbwertszeit eingeben."); render(); return; } D().nuklide[+el.dataset.i].hwzTage = n; geaendert(`Halbwertszeit ${D().nuklide[+el.dataset.i].name}: ${fmt(n, 2)} Tage`); }
   else if (set === "gen") { const n = parseZahl(v); if (Number.isNaN(n)) { toast("Bitte eine Zahl eingeben."); render(); return; } const g = D().genehmigungen[+el.dataset.i]; g[el.dataset.k] = n;
-    geaendert(`Genehmigung ${g.standort === "Gesamt" ? "Gesamt" : ort(g.standort)} ${g.nuklid}: ${el.dataset.k === "maxTBq" ? "max. TBq" : "max. Anzahl"} ${v || "–"}`); }
+    geaendert(`Genehmigung ${g.standort === "Gesamt" ? "Gesamt" : ort(g.standort)} ${g.nuklid}: ${{ maxTBq: "max. TBq", maxAnzahl: "max. Anzahl", maxEinzelTBq: "max. Einzel-TBq" }[el.dataset.k]} ${v || "–"}`); }
 });
 for (const id of ["#drawer", "#modal"]) $(id).addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $("#btnLogin").onclick = anmelden;

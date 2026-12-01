@@ -329,9 +329,10 @@ const unklar = o => (inaktiv(o.status) || !naechsterTermin(o)) ? 1 : 0;
 const STATUS = [["", "In Benutzung"], ["Leihgerät", "Leihgerät (in Benutzung)"], ["nicht bestückt", "Nicht bestückt"], ["ungeklärt", "Ungeklärt"], ["zurückgegeben", "Zurückgegeben / abgegeben"]];
 const weg = s => s.status === "zurückgegeben";                                   // zählt nirgends mehr
 const zaehlt = s => !["zurückgegeben", "nicht bestückt", "ungeklärt"].includes(s.status || ""); // zählt bei der Anzahl
-const einzelUeber = s => !s.aktivitaetEingangGBq || weg(s) ? [] : D().genehmigungen.filter(g => g.nuklid === s.nuklid && (g.standort === s.standort || g.standort === "Gesamt")
-  && g.maxEinzelTBq && s.aktivitaetEingangGBq / 1000 > g.maxEinzelTBq + 1e-9);
-const einzelBadge = s => einzelUeber(s).map(g => `<span class="badge bad" title="Lieferaktivität ${fmt(s.aktivitaetEingangGBq)} GBq überschreitet die max. Einzelaktivität ${fmtMax(g.maxEinzelTBq)} TBq (${esc(g.bescheid || (g.standort === "Gesamt" ? "Gesamtgenehmigung" : ort(g.standort)))})">&gt; Einzelaktivität ${g.standort === "Gesamt" ? "gesamt" : esc(ort(g.standort))}</span>`).join(" ");
+// Einzelaktivität: geprüft wird die tagesaktuelle Aktivität (bzw. am Simulationsdatum)
+const einzelUeber = s => { const a = weg(s) ? null : aktGBq(s, stichtag()); return a == null ? [] : D().genehmigungen.filter(g => g.nuklid === s.nuklid && (g.standort === s.standort || g.standort === "Gesamt")
+  && g.maxEinzelTBq && a / 1000 > g.maxEinzelTBq + 1e-9); };
+const einzelBadge = s => einzelUeber(s).map(g => `<span class="badge bad" title="Aktivität ${fmt(aktGBq(s, stichtag()))} GBq überschreitet die max. Einzelaktivität ${fmtMax(g.maxEinzelTBq)} TBq (${esc(g.bescheid || (g.standort === "Gesamt" ? "Gesamtgenehmigung" : ort(g.standort)))})">&gt; Einzelaktivität ${g.standort === "Gesamt" ? "gesamt" : esc(ort(g.standort))}</span>`).join(" ");
 const statusBadge = s => einzelBadge(s) + " " + ({ "Leihgerät": `<span class="badge info">Leihgerät</span>`, "ungeklärt": `<span class="badge warn">ungeklärt</span>`,
   "nicht bestückt": `<span class="badge">nicht bestückt</span>`, "zurückgegeben": `<span class="badge">zurückgegeben</span>` }[s.status] || "") + (s.bezugswert ? ` <span class="badge" title="Aktivität nur als Bezugswert bekannt – Lieferdaten fehlen">Bezugswert</span>` : "");
 
@@ -489,7 +490,7 @@ const V = {
         <button class="card kpi ${dosiBald().length ? "warn" : ""}" data-act="nav" data-v="dosimeter"><div class="v num">${dosiBald().length}</div><div class="l">Dosimeter laufen bald ab</div></button>
         <button class="card kpi ${ungeklaert ? "warn" : ""}" data-act="zuUngeklaert"><div class="v num">${ungeklaert}</div><div class="l">Geräte ungeklärt</div></button>
       </div>
-      ${ueberEinzel.length ? `<div class="simbanner" style="border-color:var(--bad);background:var(--bad-soft)">⚠ <span><b style="color:var(--bad)">Max. Einzelaktivität überschritten:</b> ${ueberEinzel.map(s => `<a href="#" data-act="edit" data-coll="strahler" data-i="${D().strahler.indexOf(s)}">${esc(s.geraetenummer)}</a> (${fmt(s.aktivitaetEingangGBq / 1000, 3)} TBq)`).join(", ")}</span></div>` : ""}
+      ${ueberEinzel.length ? `<div class="simbanner" style="border-color:var(--bad);background:var(--bad-soft)">⚠ <span><b style="color:var(--bad)">Max. Einzelaktivität überschritten:</b> ${ueberEinzel.map(s => `<a href="#" data-act="edit" data-coll="strahler" data-i="${D().strahler.indexOf(s)}">${esc(s.geraetenummer)}</a> (${fmt(aktGBq(s, stichtag()) / GBQ_CI)} Ci / ${fmt(aktGBq(s, stichtag()))} GBq)`).join(", ")}</span></div>` : ""}
       <div class="section-t">Aktivität und Auslastung je Standort</div>
       <div class="grid-cards">${D().standorte.map(karte).join("")}</div>
       <div class="grid-cards" style="margin-top:16px">

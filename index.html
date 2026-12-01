@@ -511,9 +511,9 @@ const V = {
       <span style="flex:1"></span>${seg("strahlerModus", [["liste", ico("list") + "Liste"], ["tabelle", ico("table") + "Tabelle"]], S.f.strahlerModus)}</div>`;
     if (S.f.strahlerModus === "tabelle") {
       const fk = simuliert() ? simDatum() : D().fiktivesDatum;
-      return kopf + `<div class="card tablewrap"><table class="data"><thead><tr><th>Standort</th><th>Gerätenummer</th><th>Gerät</th><th>Nuklid</th><th>Status</th><th class="r">heute TBq</th><th class="r">heute Ci</th>${fk ? `<th class="r">TBq am ${fmtDatum(fk)}</th>` : ""}<th>Eingang</th><th class="r">Eingang GBq</th><th>Strahler-Nr.</th><th>Halter-Nr.</th><th>Kapsel Zul.</th><th>Versandstück</th><th>Bemerkung</th></tr></thead><tbody>
+      return kopf + `<div class="card tablewrap"><table class="data"><thead><tr><th>Standort</th><th>Gerätenummer</th><th>Gerät</th><th>Nuklid</th><th>Status</th><th class="r">heute Ci</th><th class="r">heute GBq</th>${fk ? `<th class="r">Ci am ${fmtDatum(fk)}</th><th class="r">GBq am ${fmtDatum(fk)}</th>` : ""}<th>Eingang</th><th class="r">Eingang GBq</th><th>Strahler-Nr.</th><th>Halter-Nr.</th><th>Kapsel Zul.</th><th>Versandstück</th><th>Bemerkung</th></tr></thead><tbody>
         ${liste.map(({ s, i }) => { const a = aktGBq(s, heuteISO()); return `<tr data-act="edit" data-coll="strahler" data-i="${i}"><td>${esc(ort(s.standort))}</td><td><b>${esc(s.geraetenummer)}</b></td><td>${esc(s.geraet)}</td><td>${esc(s.nuklid)}</td><td>${statusBadge(s)}</td>
-          <td class="r num">${a == null ? "–" : fmt(a / 1000, 3)}</td><td class="r num">${a == null ? "–" : fmt(a / GBQ_CI)}</td>${fk ? `<td class="r num">${fmt((aktGBq(s, fk) ?? NaN) / 1000, 3)}</td>` : ""}
+          <td class="r num"><b>${a == null ? "–" : fmt(a / GBQ_CI)}</b></td><td class="r num">${a == null ? "–" : fmt(a)}</td>${fk ? `<td class="r num"><b>${fmt((aktGBq(s, fk) ?? NaN) / GBQ_CI)}</b></td><td class="r num">${fmt(aktGBq(s, fk) ?? NaN)}</td>` : ""}
           <td>${fmtDatum(s.eingang)}</td><td class="r num">${fmt(s.aktivitaetEingangGBq)}</td><td>${esc(s.strahlerNr)}</td><td>${esc(s.halterNr)}</td><td>${esc(s.kapselZul)}</td><td>${esc(s.versandZul)}</td><td>${esc(s.bemerkung)}</td></tr>`; }).join("")}
         </tbody></table></div>`;
     }
@@ -525,7 +525,7 @@ const V = {
           const a = aktGBq(s, tag), rest = a != null && s.aktivitaetEingangGBq ? a / s.aktivitaetEingangGBq : null;
           return `<li class="row${a == null || weg(s) || s.status === "nicht bestückt" ? " dim" : ""}" data-act="edit" data-coll="strahler" data-i="${i}">${nkBadge(s.nuklid)}
             <div class="main"><div class="t">${esc(s.geraetenummer)} ${statusBadge(s)}</div><div class="s">${esc(s.geraet)}${s.strahlerNr ? ` · ${esc(s.strahlerNr)}` : ""}${s.eingang ? ` · Eingang ${fmtDatum(s.eingang)} (vor ${tage(s.eingang, heuteISO())} Tagen)` : ""}</div></div>
-            <div class="act">${a == null ? `<div class="small">${s.bemerkung && s.status === "ungeklärt" ? esc(s.bemerkung).slice(0, 60) : "keine Quelle eingetragen"}</div>` : `<div class="big num">${fmt(a / 1000, 3)} <span class="small">TBq</span> <span class="small num" style="margin-left:6px">${fmt(a / GBQ_CI)} Ci</span></div>
+            <div class="act">${a == null ? `<div class="small">${s.bemerkung && s.status === "ungeklärt" ? esc(s.bemerkung).slice(0, 60) : "keine Quelle eingetragen"}</div>` : `<div class="big num">${fmt(a / GBQ_CI)} <span class="small">Ci</span></div><div class="small num">${fmt(a)} GBq</div>
               <div class="bar thin nk" style="--c:var(${nkVar(s.nuklid)});width:140px;margin:5px 0 0 auto" title="${fmt(rest * 100, 0)} % der Lieferaktivität übrig"><i style="width:${(rest || 0) * 100}%"></i></div>`}</div></li>`;
         }).join("")}</ul></div>`;
     }).join("");
@@ -642,8 +642,8 @@ function oeffneEditor(coll, i) {
       const tmp = { ...o }; for (const f of felder) tmp[f.k] = lese(f, form, false);
       const a = aktGBq(tmp, heuteISO()), fd = simDatum(), fk = fd ? aktGBq(tmp, fd) : null, rest = a != null && tmp.aktivitaetEingangGBq ? a / tmp.aktivitaetEingangGBq : null;
       $("#calc").innerHTML = a == null ? `<div style="grid-column:1/-1" class="hint">Sobald Eingangsdatum und Aktivität eingetragen sind, siehst du hier die heutige Aktivität.</div>` :
-        `<div><div class="v num">${fmt(a / 1000, 3)}</div><div class="l">TBq heute</div></div><div><div class="v num">${fmt(a / GBQ_CI)}</div><div class="l">Ci heute</div></div>
-         <div><div class="v num">${fk == null ? "–" : fmt(fk / 1000, 3)}</div><div class="l">TBq am ${fd ? fmtDatum(fd) : "fiktiven Datum"}</div></div>
+        `<div><div class="v num" style="font-size:24px">${fmt(a / GBQ_CI)}</div><div class="l"><b>Ci heute</b></div></div><div><div class="v num" style="font-weight:500">${fmt(a)}</div><div class="l">GBq heute</div></div>
+         <div><div class="v num" style="font-weight:500">${fk == null ? "–" : `${fmt(fk / GBQ_CI)} Ci`}</div><div class="l">${fk == null ? "" : `${fmt(fk)} GBq · `}am ${fd ? fmtDatum(fd) : "Simulationsdatum"}</div></div>
          <div class="bar nk" style="--c:var(${nkVar(tmp.nuklid)})"><i style="width:${(rest || 0) * 100}%"></i></div><div class="l" style="grid-column:1/-1">noch ${fmt(rest * 100, 0)} % der Lieferaktivität</div>`;
     } catch { }
   };

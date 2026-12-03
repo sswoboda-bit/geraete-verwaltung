@@ -334,14 +334,19 @@ const einzelUeber = s => { const a = weg(s) ? null : aktGBq(s, stichtag()); retu
   && g.maxEinzelTBq && a / 1000 > g.maxEinzelTBq + 1e-9); };
 const einzelBadge = s => einzelUeber(s).map(g => `<span class="badge bad" title="Aktivität ${fmt(aktGBq(s, stichtag()))} GBq überschreitet die max. Einzelaktivität ${fmtMax(g.maxEinzelTBq)} TBq (${esc(g.bescheid || (g.standort === "Gesamt" ? "Gesamtgenehmigung" : ort(g.standort)))})">&gt; Einzelaktivität ${g.standort === "Gesamt" ? "gesamt" : esc(ort(g.standort))}</span>`).join(" ");
 const statusBadge = s => einzelBadge(s) + " " + ({ "Leihgerät": `<span class="badge info">Leihgerät</span>`, "ungeklärt": `<span class="badge warn">ungeklärt</span>`,
-  "nicht bestückt": `<span class="badge">nicht bestückt</span>`, "zurückgegeben": `<span class="badge">zurückgegeben</span>` }[s.status] || "") + (s.bezugswert ? ` <span class="badge" title="Aktivität nur als Bezugswert bekannt – Lieferdaten fehlen">Bezugswert</span>` : "");
+  "nicht bestückt": `<span class="badge">nicht bestückt</span>`, "zurückgegeben": `<span class="badge">zurückgegeben</span>` }[s.status] || "") + (nurBezug(s) ? ` <span class="badge warn" title="Lieferdatum/-aktivität fehlen – Aktivität aus Bezugswert ${fmt(s.bezugAktivitaetGBq)} GBq am ${fmtDatum(s.bezugDatum)}">Lieferaktivität fehlt</span>` : "");
 
 // ================= Berechnungen =================
 const hwz = n => D().nuklide.find(x => x.name === n)?.hwzTage;
+const hatLief = s => !!s.eingang && s.aktivitaetEingangGBq != null && s.aktivitaetEingangGBq !== "";
+const hatBezug = s => !!s.bezugDatum && s.bezugAktivitaetGBq != null && s.bezugAktivitaetGBq !== "";
+const nurBezug = s => !hatLief(s) && hatBezug(s);
+// Aktivität aus Lieferdaten; fehlen diese, aus einem bekannten Bezugswert (Aktivität an einem Datum)
 function aktGBq(s, tag) {
-  const h = hwz(s.nuklid);
-  if (!s.eingang || s.aktivitaetEingangGBq == null || s.aktivitaetEingangGBq === "" || !h) return null;
-  return s.aktivitaetEingangGBq * Math.exp(-Math.LN2 / h * Math.max(0, tage(s.eingang, tag)));
+  const h = hwz(s.nuklid); if (!h) return null;
+  if (hatLief(s)) return s.aktivitaetEingangGBq * Math.exp(-Math.LN2 / h * Math.max(0, tage(s.eingang, tag)));
+  if (hatBezug(s)) return s.bezugAktivitaetGBq * Math.exp(-Math.LN2 / h * tage(s.bezugDatum, tag));
+  return null;
 }
 const isoPlusMonate = n => { const d = new Date(); d.setMonth(d.getMonth() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const simDatum = () => S.f.simDatum || D().fiktivesDatum || isoPlusMonate(3);
@@ -354,7 +359,7 @@ const simCtl = () => `<div class="simctl${simuliert() ? " on" : ""}">${seg("stic
 const simBanner = () => simuliert() ? `<div class="simbanner">🔮 <span>Simulation: Alle Aktivitäten sind für den <b>${fmtDatum(simDatum())}</b> berechnet (in ${tage(heuteISO(), simDatum())} Tagen). Es wird nichts gespeichert.</span><span style="flex:1"></span><button class="btn sm" data-act="f" data-k="stichtag" data-v="heute">Zurück zu heute</button></div>` : "";
 function summe(standort, nuklid, tag) {
   const l = D().strahler.filter(s => s.nuklid === nuklid && (standort === "Gesamt" || s.standort === standort) && !weg(s));
-  return { anzahl: l.filter(zaehlt).length, offen: l.filter(s => s.status === "ungeklärt").length, bezug: l.filter(s => s.bezugswert).length,
+  return { anzahl: l.filter(zaehlt).length, offen: l.filter(s => s.status === "ungeklärt").length, bezug: l.filter(s => nurBezug(s) && zaehlt(s)).length,
     aktTBq: l.reduce((a, s) => a + (aktGBq(s, tag) || 0), 0) / 1000, liefTBq: l.reduce((a, s) => a + (Number(s.aktivitaetEingangGBq) || 0), 0) / 1000 };
 }
 const genehmigung = (st, nk) => D().genehmigungen.find(g => g.standort === st && g.nuklid === nk);
@@ -381,7 +386,7 @@ const COLL = {
     ["Gerät", [{ k: "geraetenummer", l: "Gerätenummer", req: 1 }, { k: "geraet", l: "Gerätetyp" }, { k: "standort", l: "Standort", t: "select", o: opts.standort }, { k: "nuklid", l: "Nuklid", t: "select", o: () => [["", "– unbekannt –"], ...opts.nuklid()] },
       { k: "status", l: "Status", t: "select", o: () => STATUS }]],
     ["Aktuelle Quelle", [{ k: "eingang", l: "Eingang am", t: "date" }, { k: "aktivitaetEingangGBq", l: "Aktivität bei Eingang", t: "akt" }, { k: "strahlerNr", l: "Strahler/HRQ-Nr." }, { k: "halterNr", l: "Strahlerhalter-Nr." },
-      { k: "bezugswert", l: "Nur Bezugswert bekannt (Lieferdatum/-aktivität fehlen)", t: "check" }]],
+      { k: "bezugAktivitaetGBq", l: "Bekannte Aktivität (nur falls Lieferdaten fehlen)", t: "akt" }, { k: "bezugDatum", l: "… am Datum", t: "date" }]],
     ["Zulassungen", [{ k: "kapselZul", l: "Kapsel Zul.-Nr." }, { k: "versandZul", l: "Versandstück-Zul." }]],
     ["Sonstiges", [{ k: "bemerkung", l: "Bemerkung", t: "area" }]] ] },
   inspektionGeraete: { t: "Gerät", p: "g", name: o => o.geraet, gruppen: [["Gerät", [{ k: "geraet", l: "Gerät", req: 1 }, { k: "standort", l: "Standort", t: "select", o: opts.standort },
@@ -478,7 +483,7 @@ const V = {
         <button class="btn ghost sm" data-act="zuStrahler" data-v="${esc(st)}">Strahler ${ico("chev")}</button></div><div class="card-b">${zeilen || `<p class="hint">Keine Strahler</p>`}${ohneNk ? `<p class="hint" style="margin:6px 0 0">+ ${ohneNk} Gerät(e) ohne bekanntes Nuklid</p>` : ""}</div></div>`;
     };
     const gesamt = nuklide.filter(n => genehmigung("Gesamt", n)).map(n => { const s = summe("Gesamt", n, tag), g = genehmigung("Gesamt", n); return nkZeile(n, s.liefTBq, g.maxTBq, s.anzahl, g.maxAnzahl, 2, s.offen); }).join("");
-    const bezug = D().strahler.filter(s => !weg(s) && s.bezugswert).length;
+    const bezug = D().strahler.filter(s => !weg(s) && zaehlt(s) && nurBezug(s)).length;
     // Strahlengeräte zuerst, dann Röhren, dann Zubehör – jeweils nach Fälligkeit
     const prio = c => ({ inspektionGeraete: 0, roehren: 1, zubehoer: 2 }[c] ?? 3);
     const naechste = [...ueber, ...bald].sort((a, b) => prio(a.coll) - prio(b.coll) || a.ym.localeCompare(b.ym)).slice(0, 7);
@@ -494,7 +499,7 @@ const V = {
       <div class="section-t">Aktivität und Auslastung je Standort</div>
       <div class="grid-cards">${D().standorte.map(karte).join("")}</div>
       <div class="grid-cards" style="margin-top:16px">
-        ${gesamt ? `<div class="card loc"><div class="card-h"><h3>Gesamtgenehmigung</h3><span class="sp"></span><span class="hint" title="Summe der Aktivitäten bei Lieferung – so zählt der Genehmigungsbescheid">nach Lieferaktivität</span></div><div class="card-b">${gesamt}${bezug ? `<p class="hint" style="margin:8px 0 0">⚠ Bei ${bezug} Strahlern ist nur ein Bezugswert bekannt – deren Lieferaktivität ist hier zu niedrig angesetzt.</p>` : ""}</div></div>` : ""}
+        ${gesamt ? `<div class="card loc"><div class="card-h"><h3>Gesamtgenehmigung</h3><span class="sp"></span><span class="hint" title="Summe der Aktivitäten bei Lieferung – so zählt der Genehmigungsbescheid">nach Lieferaktivität</span></div><div class="card-b">${gesamt}${bezug ? `<p class="hint" style="margin:8px 0 0">⚠ Bei ${bezug} Strahlern fehlt die Lieferaktivität – sie sind in der Anzahl enthalten, in der Aktivitätssumme nicht.</p>` : ""}</div></div>` : ""}
         <div class="card"><div class="card-h"><h3>Als Nächstes fällig</h3><span class="sp"></span><button class="btn ghost sm" data-act="zuPruef" data-v="alle">Alle Prüfungen ${ico("chev")}</button></div>
           <ul class="list">${naechste.map(x => `<li class="row plain" data-act="edit" data-coll="${x.coll}" data-i="${x.i}"><div class="main"><div class="t">${esc(x.name)}</div><div class="s">${esc(x.art)} · ${esc(ort(x.st))}</div></div>
             <div class="act">${duePill(x.ym, x)}</div></li>`).join("") || `<li class="empty">Nichts fällig.</li>`}</ul></div>
@@ -523,7 +528,7 @@ const V = {
       const sum = l.filter(({ s }) => !weg(s)).reduce((a, { s }) => a + (aktGBq(s, tag) || 0), 0) / 1000;
       return `<div class="section-t">${esc(ort(st))} <span class="badge">${l.length}</span><span class="sp"></span><span class="tot num">${fmt(sum, 3)} TBq</span></div>
         <div class="card"><ul class="list">${l.map(({ s, i }) => {
-          const a = aktGBq(s, tag), rest = a != null && s.aktivitaetEingangGBq ? a / s.aktivitaetEingangGBq : null;
+          const a = aktGBq(s, tag), rest = a != null && hatLief(s) ? a / s.aktivitaetEingangGBq : null;
           return `<li class="row${a == null || weg(s) || s.status === "nicht bestückt" ? " dim" : ""}" data-act="edit" data-coll="strahler" data-i="${i}">${nkBadge(s.nuklid)}
             <div class="main"><div class="t">${esc(s.geraetenummer)} ${statusBadge(s)}</div><div class="s">${esc(s.geraet)}${s.strahlerNr ? ` · ${esc(s.strahlerNr)}` : ""}${s.eingang ? ` · Eingang ${fmtDatum(s.eingang)} (vor ${tage(s.eingang, heuteISO())} Tagen)` : ""}</div></div>
             <div class="act">${a == null ? `<div class="small">${s.bemerkung && s.status === "ungeklärt" ? esc(s.bemerkung).slice(0, 60) : "keine Quelle eingetragen"}</div>` : `<div class="big num">${fmt(a / GBQ_CI)} <span class="small">Ci</span></div><div class="small num">${fmt(a)} GBq</div>
@@ -641,7 +646,7 @@ function oeffneEditor(coll, i) {
     if (!istS) return;
     try {
       const tmp = { ...o }; for (const f of felder) tmp[f.k] = lese(f, form, false);
-      const a = aktGBq(tmp, heuteISO()), fd = simDatum(), fk = fd ? aktGBq(tmp, fd) : null, rest = a != null && tmp.aktivitaetEingangGBq ? a / tmp.aktivitaetEingangGBq : null;
+      const a = aktGBq(tmp, heuteISO()), fd = simDatum(), fk = fd ? aktGBq(tmp, fd) : null, rest = a != null && hatLief(tmp) ? a / tmp.aktivitaetEingangGBq : null;
       $("#calc").innerHTML = a == null ? `<div style="grid-column:1/-1" class="hint">Sobald Eingangsdatum und Aktivität eingetragen sind, siehst du hier die heutige Aktivität.</div>` :
         `<div><div class="v num" style="font-size:24px">${fmt(a / GBQ_CI)}</div><div class="l"><b>Ci heute</b></div></div><div><div class="v num" style="font-weight:500">${fmt(a)}</div><div class="l">GBq heute</div></div>
          <div><div class="v num" style="font-weight:500">${fk == null ? "–" : `${fmt(fk / GBQ_CI)} Ci`}</div><div class="l">${fk == null ? "" : `${fmt(fk)} GBq · `}am ${fd ? fmtDatum(fd) : "Simulationsdatum"}</div></div>

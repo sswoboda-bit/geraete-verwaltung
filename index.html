@@ -92,7 +92,7 @@ main { min-width: 0; }
 .btn:disabled { opacity: .5; cursor: default; }
 
 .badge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 99px; font-size: 12px; font-weight: 650; background: var(--surface-2); color: var(--muted); white-space: nowrap; vertical-align: 1px; }
-.badge.bad { background: var(--bad-soft); color: var(--bad); } .badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.bad { background: var(--bad-soft); color: var(--bad); } .badge.ok { background: var(--ok-soft); color: var(--ok); } .badge.warn { background: var(--warn-soft); color: var(--warn); }
 .badge.info { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
 .nk { display: inline-grid; place-items: center; min-width: 54px; height: 24px; padding: 0 6px; border-radius: 7px; font-size: 12px; font-weight: 700; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
 
@@ -333,6 +333,23 @@ const zaehlt = s => !["zurückgegeben", "nicht bestückt", "ungeklärt"].include
 const einzelUeber = s => { const a = weg(s) ? null : aktGBq(s, stichtag()); return a == null ? [] : D().genehmigungen.filter(g => g.nuklid === s.nuklid && (g.standort === s.standort || g.standort === "Gesamt")
   && g.maxEinzelTBq && a / 1000 > g.maxEinzelTBq + 1e-9); };
 const einzelBadge = s => einzelUeber(s).map(g => `<span class="badge bad" title="Aktivität ${fmt(aktGBq(s, stichtag()))} GBq überschreitet die max. Einzelaktivität ${fmtMax(g.maxEinzelTBq)} TBq (${esc(g.bescheid || (g.standort === "Gesamt" ? "Gesamtgenehmigung" : ort(g.standort)))})">&gt; Einzelaktivität ${g.standort === "Gesamt" ? "gesamt" : esc(ort(g.standort))}</span>`).join(" ");
+// Prüfstatus des Geräts, in dem der Strahler steckt (über pruefId, ersatzweise über den Namen)
+const normName = n => String(n || "").toLowerCase().replace("iridium", "ir").replace("selen", "se").replace("kobalt", "co").replace("molch sk-se", "sk-se")
+  .replace("ti-f ", "tif").replace("ti-f", "tif").replace("ti ", "ti").replace("su 50 ", "su50").replace("su 100 ", "su100").replace("rb-1 ", "rb1").replace("se-", "se").replace("se ", "se").replace(/[\s-]/g, "");
+const pruefEintrag = s => (s.pruefId && D().inspektionGeraete.find(g => g.id === s.pruefId)) || D().inspektionGeraete.find(g => normName(g.geraet) === normName(s.geraetenummer)) || null;
+function pruefStatus(s) {
+  const g = pruefEintrag(s);
+  if (!g) return { k: "keine", txt: "keine Prüfdaten" };
+  if (inaktiv(g.status)) return { k: "aus", txt: `Gerät ${g.status.toLowerCase()}`, g };
+  const t = [g.pruefung1J, g.pruefung3J].filter(Boolean).sort();
+  if (!t.length) return { k: "keine", txt: "keine Prüftermine", g };
+  const m = monateBis(t[0]), luecke = !g.pruefung1J || !g.pruefung3J;
+  if (m < 0) return { k: "bad", txt: `Prüfung abgelaufen (${fmtMonat(t[0])})`, g };
+  if (m <= 1) return { k: "warn", txt: `Prüfung fällig ${fmtMonat(t[0])}`, g };
+  return { k: luecke ? "warn" : "ok", txt: luecke ? `geprüft bis ${fmtMonat(t[0])} – ${!g.pruefung1J ? "1-Jahres" : "3-Jahres"} fehlt` : `geprüft bis ${fmtMonat(t[0])}`, g };
+}
+const pruefBadge = s => { if (weg(s) || s.status === "ungeklärt") return ""; const p = pruefStatus(s);
+  return `<span class="badge ${p.k === "ok" ? "ok" : p.k === "bad" ? "bad" : p.k === "warn" ? "warn" : ""}" title="${esc(p.g ? `1-Jahres: ${fmtMonat(p.g.pruefung1J) || "–"} · 3-Jahres: ${fmtMonat(p.g.pruefung3J) || "–"}` : "Kein Eintrag unter Prüfungen → Strahlengeräte")}">${p.k === "ok" ? "✓ " : p.k === "bad" ? "✗ " : ""}${esc(p.txt)}</span>`; };
 const statusBadge = s => einzelBadge(s) + " " + ({ "Leihgerät": `<span class="badge info">Leihgerät</span>`, "ungeklärt": `<span class="badge warn">ungeklärt</span>`,
   "nicht bestückt": `<span class="badge">nicht bestückt</span>`, "zurückgegeben": `<span class="badge">zurückgegeben</span>` }[s.status] || "") + (nurBezug(s) ? ` <span class="badge warn" title="Lieferdatum/-aktivität fehlen – Aktivität aus Bezugswert ${fmt(s.bezugAktivitaetGBq)} GBq am ${fmtDatum(s.bezugDatum)}">Lieferaktivität fehlt</span>` : "");
 
@@ -384,7 +401,8 @@ const KATEGORIEN = ["Fernbedienung", "Strahlerführung", "Ausfahranschluss", "Au
 const COLL = {
   strahler: { t: "Strahler", p: "s", name: o => o.geraetenummer, gruppen: [
     ["Gerät", [{ k: "geraetenummer", l: "Gerätenummer", req: 1 }, { k: "geraet", l: "Gerätetyp" }, { k: "standort", l: "Standort", t: "select", o: opts.standort }, { k: "nuklid", l: "Nuklid", t: "select", o: () => [["", "– unbekannt –"], ...opts.nuklid()] },
-      { k: "status", l: "Status", t: "select", o: () => STATUS }]],
+      { k: "status", l: "Status", t: "select", o: () => STATUS },
+      { k: "pruefId", l: "Geräteprüfung (Eintrag unter Prüfungen)", t: "select", o: () => [["", "– automatisch nach Name –"], ...D().inspektionGeraete.map(g => [g.id, `${g.geraet} · ${ort(g.standort)}`])] }]],
     ["Aktuelle Quelle", [{ k: "eingang", l: "Eingang am", t: "date" }, { k: "aktivitaetEingangGBq", l: "Aktivität bei Eingang", t: "akt" }, { k: "strahlerNr", l: "Strahler/HRQ-Nr." }, { k: "halterNr", l: "Strahlerhalter-Nr." },
       { k: "bezugAktivitaetGBq", l: "Bekannte Aktivität (nur falls Lieferdaten fehlen)", t: "akt" }, { k: "bezugDatum", l: "… am Datum", t: "date" }]],
     ["Zulassungen", [{ k: "kapselZul", l: "Kapsel Zul.-Nr." }, { k: "versandZul", l: "Versandstück-Zul." }]],
@@ -473,6 +491,7 @@ const V = {
     const gesTBq = D().strahler.filter(s => !weg(s)).reduce((a, s) => a + (aktGBq(s, tag) || 0), 0) / 1000;
     const ungeklaert = D().strahler.filter(s => s.status === "ungeklärt").length;
     const ueberEinzel = D().strahler.filter(s => einzelUeber(s).length);
+    const pruefAus = D().strahler.filter(s => zaehlt(s) && aktGBq(s, heuteISO()) != null && pruefStatus(s).k === "bad");
     const nuklide = D().nuklide.map(n => n.name);
     const karte = st => {
       const zeilen = nuklide.filter(n => D().strahler.some(s => s.standort === st && s.nuklid === n && !weg(s)) || genehmigung(st, n))
@@ -496,6 +515,7 @@ const V = {
         <button class="card kpi ${ungeklaert ? "warn" : ""}" data-act="zuUngeklaert"><div class="v num">${ungeklaert}</div><div class="l">Geräte ungeklärt</div></button>
       </div>
       ${ueberEinzel.length ? `<div class="simbanner" style="border-color:var(--bad);background:var(--bad-soft)">⚠ <span><b style="color:var(--bad)">Max. Einzelaktivität überschritten:</b> ${ueberEinzel.map(s => `<a href="#" data-act="edit" data-coll="strahler" data-i="${D().strahler.indexOf(s)}">${esc(s.geraetenummer)}</a> (${fmt(aktGBq(s, stichtag()) / GBQ_CI)} Ci / ${fmt(aktGBq(s, stichtag()))} GBq)`).join(", ")}</span></div>` : ""}
+      ${pruefAus.length ? `<div class="simbanner" style="border-color:var(--bad);background:var(--bad-soft)">✗ <span><b style="color:var(--bad)">Bestückte Geräte mit abgelaufener Prüfung:</b> ${pruefAus.map(s => `<a href="#" data-act="edit" data-coll="strahler" data-i="${D().strahler.indexOf(s)}">${esc(s.geraetenummer)}</a> (${esc(ort(s.standort))})`).join(", ")}</span><span style="flex:1"></span><button class="btn sm" data-act="zuPruefAus">Alle zeigen</button></div>` : ""}
       <div class="section-t">Aktivität und Auslastung je Standort</div>
       <div class="grid-cards">${D().standorte.map(karte).join("")}</div>
       <div class="grid-cards" style="margin-top:16px">
@@ -509,16 +529,16 @@ const V = {
   strahler() {
     const tag = stichtag();
     const liste = D().strahler.map((s, i) => ({ s, i })).filter(({ s }) => (!S.f.standort || s.standort === S.f.standort) && (!S.f.nuklid || s.nuklid === S.f.nuklid)
-      && (S.f.status === "alle" || (S.f.status === "" ? !weg(s) : (s.status || "") === S.f.status)) && treffer(s, ["geraetenummer", "geraet", "nuklid", "strahlerNr", "halterNr", "bemerkung", "status"]));
+      && (S.f.status === "alle" || (S.f.status === "pruefung" ? zaehlt(s) && aktGBq(s, heuteISO()) != null && ["bad", "warn", "keine"].includes(pruefStatus(s).k) : S.f.status === "" ? !weg(s) : (s.status || "") === S.f.status)) && treffer(s, ["geraetenummer", "geraet", "nuklid", "strahlerNr", "halterNr", "bemerkung", "status"]));
     const kopf = `<div class="pagehead"><div><h2>Strahler</h2><p>Zum Bearbeiten oder für einen Quellentausch einen Strahler anklicken.</p></div><span class="sp"></span>
       ${simCtl()}<button class="btn primary" data-act="neu" data-coll="strahler">${ico("plus")} Strahler anlegen</button></div>${simBanner()}
       <div class="filters">${suche("Gerätenummer, Typ, Strahler-Nr. …")}${standortSeg()}${seg("nuklid", [["", "Alle Nuklide"], ...D().nuklide.map(n => [n.name, n.name])], S.f.nuklid)}
-      ${seg("status", [["", "Aktuell"], ["ungeklärt", "Ungeklärt"], ["Leihgerät", "Leihgeräte"], ["zurückgegeben", "Zurückgegeben"], ["alle", "Alle"]], S.f.status)}
+      ${seg("status", [["", "Aktuell"], ["ungeklärt", "Ungeklärt"], ["Leihgerät", "Leihgeräte"], ["zurückgegeben", "Zurückgegeben"], ["pruefung", "Prüfung abgelaufen/fehlt"], ["alle", "Alle"]], S.f.status)}
       <span style="flex:1"></span>${seg("strahlerModus", [["liste", ico("list") + "Liste"], ["tabelle", ico("table") + "Tabelle"]], S.f.strahlerModus)}</div>`;
     if (S.f.strahlerModus === "tabelle") {
       const fk = simuliert() ? simDatum() : D().fiktivesDatum;
-      return kopf + `<div class="card tablewrap"><table class="data"><thead><tr><th>Standort</th><th>Gerätenummer</th><th>Gerät</th><th>Nuklid</th><th>Status</th><th class="r">heute Ci</th><th class="r">heute GBq</th>${fk ? `<th class="r">Ci am ${fmtDatum(fk)}</th><th class="r">GBq am ${fmtDatum(fk)}</th>` : ""}<th>Eingang</th><th class="r">Eingang GBq</th><th>Strahler-Nr.</th><th>Halter-Nr.</th><th>Kapsel Zul.</th><th>Versandstück</th><th>Bemerkung</th></tr></thead><tbody>
-        ${liste.map(({ s, i }) => { const a = aktGBq(s, heuteISO()); return `<tr data-act="edit" data-coll="strahler" data-i="${i}"><td>${esc(ort(s.standort))}</td><td><b>${esc(s.geraetenummer)}</b></td><td>${esc(s.geraet)}</td><td>${esc(s.nuklid)}</td><td>${statusBadge(s)}</td>
+      return kopf + `<div class="card tablewrap"><table class="data"><thead><tr><th>Standort</th><th>Gerätenummer</th><th>Gerät</th><th>Nuklid</th><th>Status</th><th>Prüfung</th><th class="r">heute Ci</th><th class="r">heute GBq</th>${fk ? `<th class="r">Ci am ${fmtDatum(fk)}</th><th class="r">GBq am ${fmtDatum(fk)}</th>` : ""}<th>Eingang</th><th class="r">Eingang GBq</th><th>Strahler-Nr.</th><th>Halter-Nr.</th><th>Kapsel Zul.</th><th>Versandstück</th><th>Bemerkung</th></tr></thead><tbody>
+        ${liste.map(({ s, i }) => { const a = aktGBq(s, heuteISO()); return `<tr data-act="edit" data-coll="strahler" data-i="${i}"><td>${esc(ort(s.standort))}</td><td><b>${esc(s.geraetenummer)}</b></td><td>${esc(s.geraet)}</td><td>${esc(s.nuklid)}</td><td>${statusBadge(s)}</td><td>${pruefBadge(s)}</td>
           <td class="r num"><b>${a == null ? "–" : fmt(a / GBQ_CI)}</b></td><td class="r num">${a == null ? "–" : fmt(a)}</td>${fk ? `<td class="r num"><b>${fmt((aktGBq(s, fk) ?? NaN) / GBQ_CI)}</b></td><td class="r num">${fmt(aktGBq(s, fk) ?? NaN)}</td>` : ""}
           <td>${fmtDatum(s.eingang)}</td><td class="r num">${fmt(s.aktivitaetEingangGBq)}</td><td>${esc(s.strahlerNr)}</td><td>${esc(s.halterNr)}</td><td>${esc(s.kapselZul)}</td><td>${esc(s.versandZul)}</td><td>${esc(s.bemerkung)}</td></tr>`; }).join("")}
         </tbody></table></div>`;
@@ -530,7 +550,7 @@ const V = {
         <div class="card"><ul class="list">${l.map(({ s, i }) => {
           const a = aktGBq(s, tag), rest = a != null && hatLief(s) ? a / s.aktivitaetEingangGBq : null;
           return `<li class="row${a == null || weg(s) || s.status === "nicht bestückt" ? " dim" : ""}" data-act="edit" data-coll="strahler" data-i="${i}">${nkBadge(s.nuklid)}
-            <div class="main"><div class="t">${esc(s.geraetenummer)} ${statusBadge(s)}</div><div class="s">${esc(s.geraet)}${s.strahlerNr ? ` · ${esc(s.strahlerNr)}` : ""}${s.eingang ? ` · Eingang ${fmtDatum(s.eingang)} (vor ${tage(s.eingang, heuteISO())} Tagen)` : ""}</div></div>
+            <div class="main"><div class="t">${esc(s.geraetenummer)} ${statusBadge(s)}</div><div class="s">${pruefBadge(s)} ${esc(s.geraet)}${s.strahlerNr ? ` · ${esc(s.strahlerNr)}` : ""}${s.eingang ? ` · Eingang ${fmtDatum(s.eingang)} (vor ${tage(s.eingang, heuteISO())} Tagen)` : ""}</div></div>
             <div class="act">${a == null ? `<div class="small">${s.bemerkung && s.status === "ungeklärt" ? esc(s.bemerkung).slice(0, 60) : "keine Quelle eingetragen"}</div>` : `<div class="big num">${fmt(a / GBQ_CI)} <span class="small">Ci</span></div><div class="small num">${fmt(a)} GBq</div>
               <div class="bar thin nk" style="--c:var(${nkVar(s.nuklid)});width:140px;margin:5px 0 0 auto" title="${fmt(rest * 100, 0)} % der Lieferaktivität übrig"><i style="width:${(rest || 0) * 100}%"></i></div>`}</div></li>`;
         }).join("")}</ul></div>`;
@@ -767,6 +787,7 @@ document.addEventListener("click", e => {
   if (a === "nav") { S.view = ds.v; S.f.suche = ""; render(); scrollTo(0, 0); }
   else if (a === "f") { S.f[ds.k] = ds.v; render(); }
   else if (a === "simPlus") { S.f.simDatum = isoPlusMonate(+ds.v); S.f.stichtag = "fiktiv"; render(); }
+  else if (a === "zuPruefAus") { S.view = "strahler"; S.f.standort = ""; S.f.nuklid = ""; S.f.status = "pruefung"; S.f.suche = ""; render(); scrollTo(0, 0); }
   else if (a === "zuUngeklaert") { S.view = "strahler"; S.f.standort = ""; S.f.nuklid = ""; S.f.status = "ungeklärt"; S.f.suche = ""; render(); scrollTo(0, 0); }
   else if (a === "zuStrahler") { S.view = "strahler"; S.f.standort = ds.v; S.f.suche = ""; render(); scrollTo(0, 0); }
   else if (a === "zuPruef") {

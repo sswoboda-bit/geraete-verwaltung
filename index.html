@@ -187,7 +187,8 @@ dialog.drawer[open] { display: flex; flex-direction: column; animation: slidein 
 .dlg-f .sp { flex: 1; }
 .fs { border: 0; padding: 0; margin: 0 0 20px; }
 .fs legend { font-size: 12px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 8px; padding: 0; }
-.fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.fgrid > * { min-width: 0; }
 .fgrid .w { grid-column: 1 / -1; }
 label.f { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); font-weight: 550; }
 label.f input, label.f select, label.f textarea, .unit input, .unit select, .inl { height: 40px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); padding: 0 11px; color: var(--text); font-weight: 450; width: 100%; }
@@ -355,6 +356,18 @@ const einzelPruef = (lbl, ym, titel) => {
   const m = monateBis(ym), k = m < 0 ? "bad" : m <= 1 ? "warn" : "ok";
   return `<span class="badge ${k}" title="${titel} gültig bis ${fmtMonat(ym, true)}">${k === "bad" ? "✗" : k === "ok" ? "✓" : "!"} ${lbl} ${k === "bad" ? "abgelaufen " : "bis "}${fmtMonat(ym)}</span>`;
 };
+// Geräte (unter Prüfungen) ohne aktive Quelle
+const leereGeraete = () => D().inspektionGeraete.map(g => {
+  const st = D().strahler.map((x, i) => ({ x, i })).filter(({ x }) => !weg(x) && pruefEintrag(x) === g);
+  const aktiv = st.some(({ x }) => aktGBq(x, heuteISO()) != null);
+  return aktiv ? null : { g, vorhanden: st[0] || null };
+}).filter(Boolean).sort((a, b) => (D().standorte.indexOf(a.g.standort) - D().standorte.indexOf(b.g.standort)) || a.g.geraet.localeCompare(b.g.geraet, "de", { numeric: true }));
+const typVorschlag = name => { const n = String(name).toUpperCase();
+  if (n.startsWith("TI-F")) return ["Gammamat TI-F", "Ir192"]; if (n.startsWith("TI")) return ["Gammamat TI", "Ir192"];
+  if (n.startsWith("SE")) return ["Gammamat Se", "Se75"]; if (n.startsWith("SK-SE")) return ["Strahlerkopf", "Se75"]; if (n.startsWith("SK-")) return ["Strahlerkopf", ""];
+  if (n.startsWith("TK100")) return ["Gammamat TK100", "Co60"]; if (n.startsWith("TK")) return ["Gammamat TK30", "Co60"]; if (n.startsWith("KG")) return ["Kommandogerät", "Cs137"];
+  if (n.startsWith("SU 100")) return ["TELETRON SU100", "Ir192"]; if (n.startsWith("SU 50")) return ["TELETRON SU50", "Ir192"]; if (n.startsWith("RB-1")) return ["TELETRON RB-1", "Ir192"];
+  return ["", ""]; };
 const pruefBadge = s => {
   if (weg(s) || s.status === "ungeklärt") return "";
   const g = pruefEintrag(s);
@@ -684,6 +697,10 @@ function oeffneEditor(coll, i) {
   dr.innerHTML = `<form id="edForm" novalidate style="display:contents">
     <div class="dlg-h">${istS && !neu ? nkBadge(o.nuklid) : ""}<h3>${neu ? `${esc(def.t)} anlegen` : esc(def.name(o) || def.t)}</h3><button type="button" class="iconbtn" data-act="close" title="Schließen">${ico("x")}</button></div>
     <div class="dlg-b">
+      ${istS && neu ? (() => { const l = leereGeraete(); return l.length ? `<fieldset class="fs"><legend>Leeres Gerät übernehmen</legend>
+        <label class="f w">Gerät ohne Quelle auswählen (füllt Gerätenummer, Standort, Typ und Nuklid vor)<select id="leerGeraet"><option value="">– neues Gerät von Hand eingeben –</option>
+        ${D().standorte.filter(st => l.some(x => x.g.standort === st)).map(st => `<optgroup label="${esc(ort(st))}">${l.filter(x => x.g.standort === st).map(x => `<option value="${esc(x.g.id)}">${esc(x.g.geraet)}${x.g.status ? ` · ${esc(x.g.status)}` : ""}${x.vorhanden ? " · Eintrag vorhanden" : ""}</option>`).join("")}</optgroup>`).join("")}
+        </select></label></fieldset>` : ""; })() : ""}
       ${istS ? `<div class="calcbox" id="calc"></div>` : ""}
       ${istS && !neu ? `<button type="button" class="btn" style="width:100%;margin-bottom:20px" data-act="tausch" data-i="${i}">${ico("swap")} Quelle tauschen (neue Lieferung eintragen)</button>` : ""}
       ${def.gruppen.map(([t, fs]) => `<fieldset class="fs"><legend>${esc(t)}</legend><div class="fgrid">${fs.map(f => feld(f, o[f.k])).join("")}</div></fieldset>`).join("")}
@@ -693,6 +710,17 @@ function oeffneEditor(coll, i) {
     <div class="dlg-f">${neu ? "" : `<button type="button" class="btn ghost danger" data-act="loeschen" data-coll="${coll}" data-i="${i}">${ico("trash")} Löschen</button>`}<span class="sp"></span>
       <button type="button" class="btn" data-act="close">Abbrechen</button><button class="btn primary">${neu ? "Anlegen" : "Übernehmen"}</button></div></form>`;
   const form = $("#edForm");
+  $("#leerGeraet", form)?.addEventListener("change", e => {
+    const x = leereGeraete().find(v => v.g.id === e.target.value); if (!x) return;
+    if (x.vorhanden) { dr.close(); toast(`Für ${x.g.geraet} gibt es schon einen Strahler-Eintrag – er wurde geöffnet. Neue Quelle über „Quelle tauschen“ eintragen.`); oeffneEditor("strahler", x.vorhanden.i); return; }
+    const [typ, nk] = typVorschlag(x.g.geraet);
+    $("#f_geraetenummer", form).value = x.g.geraet;
+    if (x.g.standort) $("#f_standort", form).value = x.g.standort;
+    if (typ && !$("#f_geraet", form).value) $("#f_geraet", form).value = typ;
+    if (nk) $("#f_nuklid", form).value = nk;
+    $("#f_pruefId", form).value = x.g.id;
+    calc();
+  });
   const calc = () => {
     if (!istS) return;
     try {
@@ -723,6 +751,7 @@ function oeffneEditor(coll, i) {
       if (coll === "strahler" && n.standort) {
         const g = pruefEintrag(n);
         if (g && g.standort !== n.standort) { g.standort = n.standort; mit = ` (Geräteprüfung ${g.geraet} mitgezogen)`; }
+        if (g && /leer/i.test(g.status || "") && aktGBq(n, heuteISO()) != null) { g.status = ""; mit += ` (${g.geraet} nicht mehr leer)`; }
       } else if (coll === "inspektionGeraete" && n.standort) {
         const betroffen = D().strahler.filter(x => !weg(x) && pruefEintrag(x) === n && x.standort !== n.standort);
         betroffen.forEach(x => { x.standort = n.standort; });

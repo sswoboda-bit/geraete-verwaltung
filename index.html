@@ -360,8 +360,7 @@ const pruefBadge = s => {
   const g = pruefEintrag(s);
   if (!g) return `<span class="badge" title="Kein Eintrag unter Prüfungen → Strahlengeräte">keine Prüfdaten</span>`;
   const pills = einzelPruef("JI", g.pruefung1J, "Jahresinspektion (Hersteller)") + " " + einzelPruef("SV", g.pruefung3J, "Sachverständigenprüfung (3-jährlich)");
-  if (/leer/i.test(g.status || "")) return `<span class="badge">Gerät leer</span> ${pills}`;
-  if (inaktiv(g.status)) return `<span class="badge">Gerät ${esc(g.status.toLowerCase())}</span>`;
+  if (inaktiv(g.status)) return `<span class="badge">Gerät ${esc(g.status.toLowerCase())}</span> ${pills}`;
   return pills;
 };
 const statusBadge = s => einzelBadge(s) + " " + ({ "Leihgerät": `<span class="badge info">Leihgerät</span>`, "ungeklärt": `<span class="badge warn">ungeklärt</span>`,

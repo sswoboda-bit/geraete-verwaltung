@@ -362,11 +362,23 @@ const leereGeraete = () => D().inspektionGeraete.map(g => {
   const aktiv = st.some(({ x }) => aktGBq(x, heuteISO()) != null);
   return aktiv ? null : { g, vorhanden: st[0] || null };
 }).filter(Boolean).sort((a, b) => (D().standorte.indexOf(a.g.standort) - D().standorte.indexOf(b.g.standort)) || a.g.geraet.localeCompare(b.g.geraet, "de", { numeric: true }));
+// Welche Nuklide in welchen Gerätetyp dürfen (nach Gerätenummer)
+function erlaubteNuklide(name) {
+  const n = String(name || "").toUpperCase().trim();
+  if (/^(MOLCH )?SK-SE/.test(n) || /^SE[\s-]?\d/.test(n)) return ["Se75"];
+  if (/^TI(-F)?\s?\d/.test(n) || /^RB-?1/.test(n)) return ["Ir192"];
+  if (/^TK/.test(n)) return ["Co60"];
+  if (/^KG/.test(n)) return ["Cs137"];
+  if (/^SU\s?(50|100)/.test(n)) return ["Se75", "Ir192"];
+  return null;
+}
+const nuklidFehler = (geraet, nuklid) => { const e = erlaubteNuklide(geraet);
+  return e && nuklid && !e.includes(nuklid) ? `${geraet} darf nur mit ${e.join(" oder ")} beladen werden – nicht mit ${nuklid}.` : ""; };
 const typVorschlag = name => { const n = String(name).toUpperCase();
   if (n.startsWith("TI-F")) return ["Gammamat TI-F", "Ir192"]; if (n.startsWith("TI")) return ["Gammamat TI", "Ir192"];
   if (n.startsWith("SE")) return ["Gammamat Se", "Se75"]; if (n.startsWith("SK-SE")) return ["Strahlerkopf", "Se75"]; if (n.startsWith("SK-")) return ["Strahlerkopf", ""];
   if (n.startsWith("TK100")) return ["Gammamat TK100", "Co60"]; if (n.startsWith("TK")) return ["Gammamat TK30", "Co60"]; if (n.startsWith("KG")) return ["Kommandogerät", "Cs137"];
-  if (n.startsWith("SU 100")) return ["TELETRON SU100", "Ir192"]; if (n.startsWith("SU 50")) return ["TELETRON SU50", "Ir192"]; if (n.startsWith("RB-1")) return ["TELETRON RB-1", "Ir192"];
+  if (n.startsWith("SU 100")) return ["TELETRON SU100", ""]; if (n.startsWith("SU 50")) return ["TELETRON SU50", ""]; if (n.startsWith("RB-1")) return ["TELETRON RB-1", "Ir192"];
   return ["", ""]; };
 const pruefBadge = s => {
   if (weg(s) || s.status === "ungeklärt") return "";
@@ -732,6 +744,10 @@ function oeffneEditor(coll, i) {
          <div class="bar nk" style="--c:var(${nkVar(tmp.nuklid)})"><i style="width:${(rest || 0) * 100}%"></i></div><div class="l" style="grid-column:1/-1">noch ${fmt(rest * 100, 0)} % der Lieferaktivität</div>`;
     } catch { }
   };
+  if (istS) { const nkPruef = () => { const e = erlaubteNuklide($("#f_geraetenummer", form).value), sel = $("#f_nuklid", form);
+      if (e && e.length === 1 && sel.value !== e[0]) sel.value = e[0];
+      [...sel.options].forEach(o => { o.disabled = !!(e && o.value && !e.includes(o.value)); }); };
+    $("#f_geraetenummer", form).addEventListener("input", nkPruef); $("#leerGeraet", form)?.addEventListener("change", nkPruef); nkPruef(); }
   form.addEventListener("input", calc); form.addEventListener("change", calc); calc();
   form.onsubmit = e => {
     e.preventDefault();
@@ -746,6 +762,7 @@ function oeffneEditor(coll, i) {
       }
       const gl = v => String(v || "").toLowerCase().replace(/[\s\-_.]/g, "");
       let gerSt = null;
+      if (coll === "strahler") { const nf = nuklidFehler(n.geraetenummer, n.nuklid); if (nf) throw new Error(nf); }
       if (coll === "strahler") {
         gerSt = pruefEintrag(n);
         if (gerSt) {
@@ -828,6 +845,7 @@ function quelleUmsetzen(i) {
     form => {
       const gB = D().inspektionGeraete.find(g => g.id === $("#u_ziel", form).value), datum = $("#u_datum", form).value;
       if (!gB) throw new Error("Bitte das Ziel-Gerät wählen.");
+      { const nf = nuklidFehler(gB.geraet, s.nuklid); if (nf) throw new Error(nf); }
       if (!datum) throw new Error("Bitte das Datum angeben.");
       const bem = $("#u_bem", form).value.trim();
       // 1) Ziel-Gerät: alte Quelle archivieren bzw. Strahler-Eintrag anlegen
@@ -855,7 +873,7 @@ function quelleUmsetzen(i) {
     });
   // Hinweis bei unpassendem Gerätetyp
   $("#u_ziel").addEventListener("change", e => { const g = D().inspektionGeraete.find(x => x.id === e.target.value); const [, nk] = g ? typVorschlag(g.geraet) : ["", ""];
-    $("#u_hint").innerHTML = g && nk && s.nuklid && nk !== s.nuklid && !/^(SU|RB|SK)/i.test(g.geraet) ? `⚠ ${esc(g.geraet)} ist üblicherweise für ${esc(nk)} – der Strahler ist ${esc(s.nuklid)}.` : ""; });
+    const nf = g ? nuklidFehler(g.geraet, s.nuklid) : ""; $("#u_hint").innerHTML = nf ? `<span style="color:var(--bad)">✗ ${esc(nf)}</span>` : ""; });
 }
 
 function quelleTauschen(i) {

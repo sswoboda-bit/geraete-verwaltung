@@ -356,7 +356,7 @@ const einzelPruef = (lbl, ym, titel) => {
   const m = monateBis(ym), k = m < 0 ? "bad" : m <= 1 ? "warn" : "ok";
   return `<span class="badge ${k}" title="${titel} gültig bis ${fmtMonat(ym, true)}">${k === "bad" ? "✗" : k === "ok" ? "✓" : "!"} ${lbl} ${k === "bad" ? "abgelaufen " : "bis "}${fmtMonat(ym)}</span>`;
 };
-// Geräte (unter Prüfungen) ohne aktive Quelle
+// Geräte (unter Prüfungen) ohne aktiven Strahler
 const leereGeraete = () => D().inspektionGeraete.map(g => {
   const st = D().strahler.map((x, i) => ({ x, i })).filter(({ x }) => !weg(x) && pruefEintrag(x) === g);
   const aktiv = st.some(({ x }) => aktGBq(x, heuteISO()) != null);
@@ -429,7 +429,7 @@ const COLL = {
     ["Gerät", [{ k: "geraetenummer", l: "Gerätenummer", req: 1 }, { k: "geraet", l: "Gerätetyp" }, { k: "standort", l: "Standort", t: "select", o: opts.standort }, { k: "nuklid", l: "Nuklid", t: "select", o: () => [["", "– unbekannt –"], ...opts.nuklid()] },
       { k: "status", l: "Status", t: "select", o: () => STATUS },
       { k: "pruefId", l: "Gerät (unter Prüfungen)", t: "select", o: () => [["", "– nach Gerätenummer / neu anlegen –"], ...D().inspektionGeraete.map(g => [g.id, `${g.geraet} · ${ort(g.standort)}`])] }]],
-    ["Aktuelle Quelle", [{ k: "eingang", l: "Eingang am", t: "date" }, { k: "aktivitaetEingangGBq", l: "Aktivität bei Eingang", t: "akt" }, { k: "strahlerNr", l: "Strahler/HRQ-Nr." }, { k: "halterNr", l: "Strahlerhalter-Nr." },
+    ["Aktueller Strahler", [{ k: "eingang", l: "Eingang am", t: "date" }, { k: "aktivitaetEingangGBq", l: "Aktivität bei Eingang", t: "akt" }, { k: "strahlerNr", l: "Strahler/HRQ-Nr." }, { k: "halterNr", l: "Strahlerhalter-Nr." },
       { k: "bezugAktivitaetGBq", l: "Bekannte Aktivität (nur falls Lieferdaten fehlen)", t: "akt" }, { k: "bezugDatum", l: "… am Datum", t: "date" }]],
     ["Zulassungen", [{ k: "kapselZul", l: "Kapsel Zul.-Nr." }, { k: "versandZul", l: "Versandstück-Zul." }]],
     ["Sonstiges", [{ k: "bemerkung", l: "Bemerkung", t: "area" }]] ] },
@@ -556,7 +556,7 @@ const V = {
     const tag = stichtag();
     const liste = D().strahler.map((s, i) => ({ s, i })).filter(({ s }) => (!S.f.standort || s.standort === S.f.standort) && (!S.f.nuklid || s.nuklid === S.f.nuklid)
       && (S.f.status === "alle" || (S.f.status === "pruefung" ? zaehlt(s) && aktGBq(s, heuteISO()) != null && ["bad", "warn", "keine"].includes(pruefStatus(s).k) : S.f.status === "" ? !weg(s) : (s.status || "") === S.f.status)) && treffer(s, ["geraetenummer", "geraet", "nuklid", "strahlerNr", "halterNr", "bemerkung", "status"]));
-    const kopf = `<div class="pagehead"><div><h2>Strahler</h2><p>Zum Bearbeiten oder für einen Quellentausch einen Strahler anklicken.</p></div><span class="sp"></span>
+    const kopf = `<div class="pagehead"><div><h2>Strahler</h2><p>Zum Bearbeiten oder für einen Strahlertausch einen Strahler anklicken.</p></div><span class="sp"></span>
       ${simCtl()}<button class="btn primary" data-act="neu" data-coll="strahler">${ico("plus")} Strahler anlegen</button></div>${simBanner()}
       <div class="filters">${suche("Gerätenummer, Typ, Strahler-Nr. …")}${standortSeg()}${seg("nuklid", [["", "Alle Nuklide"], ...D().nuklide.map(n => [n.name, n.name])], S.f.nuklid)}
       ${seg("status", [["", "Aktuell"], ["ungeklärt", "Ungeklärt"], ["Leihgerät", "Leihgeräte"], ["zurückgegeben", "Zurückgegeben"], ["pruefung", "Prüfung abgelaufen/fehlt"], ["alle", "Alle"]], S.f.status)}
@@ -577,7 +577,7 @@ const V = {
           const a = aktGBq(s, tag), rest = a != null && hatLief(s) ? a / s.aktivitaetEingangGBq : null;
           return `<li class="row${a == null || weg(s) || s.status === "nicht bestückt" ? " dim" : ""}" data-act="edit" data-coll="strahler" data-i="${i}">${nkBadge(s.nuklid)}
             <div class="main"><div class="t">${esc(s.geraetenummer)} ${statusBadge(s)}</div><div class="s">${pruefBadge(s)} ${esc(s.geraet)}${s.strahlerNr ? ` · ${esc(s.strahlerNr)}` : ""}${s.eingang ? ` · Eingang ${fmtDatum(s.eingang)} (vor ${tage(s.eingang, heuteISO())} Tagen)` : ""}</div></div>
-            <div class="act">${a == null ? `<div class="small">${s.bemerkung && s.status === "ungeklärt" ? esc(s.bemerkung).slice(0, 60) : "keine Quelle eingetragen"}</div>` : `<div class="big num">${fmt(a / GBQ_CI)} <span class="small">Ci</span></div><div class="small num">${fmt(a)} GBq</div>
+            <div class="act">${a == null ? `<div class="small">${s.bemerkung && s.status === "ungeklärt" ? esc(s.bemerkung).slice(0, 60) : "kein Strahler eingetragen"}</div>` : `<div class="big num">${fmt(a / GBQ_CI)} <span class="small">Ci</span></div><div class="small num">${fmt(a)} GBq</div>
               <div class="bar thin nk" style="--c:var(${nkVar(s.nuklid)});width:140px;margin:5px 0 0 auto" title="${fmt(rest * 100, 0)} % der Lieferaktivität übrig"><i style="width:${(rest || 0) * 100}%"></i></div>`}</div></li>`;
         }).join("")}</ul></div>`;
     }).join("");
@@ -636,21 +636,20 @@ const V = {
   },
 
   archiv() {
-    const eintraege = [];
-    D().strahler.forEach((s, i) => (s.historie || []).forEach((h, j) => eintraege.push({ s, i, h, j })));
+    const eintraege = archivEintraege();
     const liste = eintraege.filter(({ s, h }) => (!S.f.standort || (h.standort || s.standort) === S.f.standort)
       && (!S.f.suche.trim() || [s.geraetenummer, h.strahlerNr, h.halterNr, h.nuklid, h.bemerkung, h.kapselZul].some(v => String(v || "").toLowerCase().includes(S.f.suche.trim().toLowerCase()))))
       .sort((a, b) => String(b.h.getauschtAm || "").localeCompare(String(a.h.getauschtAm || "")));
     const beimTausch = ({ s, h }) => h.aktivitaetBeimTauschGBq ?? (h.getauschtAm ? aktGBq({ ...h, nuklid: h.nuklid || s.nuklid }, h.getauschtAm) : null);
-    return `<div class="pagehead"><div><h2>Archiv</h2><p>Ausgetauschte Quellen mit ihren letzten Daten beim Austausch. Neue Einträge entstehen automatisch über „Quelle tauschen“.</p></div><span class="sp"></span>
+    return `<div class="pagehead"><div><h2>Archiv</h2><p>Ausgetauschte Strahler mit ihren letzten Daten beim Austausch. Neue Einträge entstehen automatisch über „Strahler tauschen“ und „Strahler umsetzen“.</p></div><span class="sp"></span>
         <button class="btn" data-act="archivCsv">Als CSV herunterladen</button></div>
       <div class="filters">${suche("Gerät, Strahler-Nr., Bemerkung …")}${standortSeg()}</div>
       ${liste.length ? `<div class="card tablewrap"><table class="data"><thead><tr><th>getauscht am</th><th>Standort</th><th>Gerät</th><th>Nuklid</th><th>Strahler/HRQ-Nr.</th><th>Halter-Nr.</th><th>Kapsel Zul.</th><th>Eingang</th><th class="r">Lieferung GBq</th><th class="r">beim Tausch Ci</th><th class="r">beim Tausch GBq</th><th>Bemerkung</th></tr></thead><tbody>
-        ${liste.map(e => { const { s, i, h } = e, a = beimTausch(e); return `<tr data-act="edit" data-coll="strahler" data-i="${i}" title="Strahler öffnen">
+        ${liste.map(e => { const { s, i, h } = e, a = beimTausch(e); return `<tr ${i >= 0 ? `data-act="edit" data-coll="strahler" data-i="${i}" title="Strahler öffnen"` : `title="Gerät ohne aktuellen Strahler"`}>
           <td><b>${fmtDatum(h.getauschtAm)}</b></td><td>${esc(ort(h.standort || s.standort))}</td><td><b>${esc(s.geraetenummer)}</b><div class="hint">${esc(h.geraet || s.geraet || "")}</div></td><td>${nkBadge(h.nuklid || s.nuklid)}</td>
           <td>${esc(h.strahlerNr)}</td><td>${esc(h.halterNr)}</td><td>${esc(h.kapselZul)}</td><td>${fmtDatum(h.eingang) || (h.bezugDatum ? `<span class="hint">Bezug ${fmtDatum(h.bezugDatum)}</span>` : "–")}</td>
           <td class="r num">${fmt(h.aktivitaetEingangGBq)}</td><td class="r num"><b>${a == null ? "–" : fmt(a / GBQ_CI)}</b></td><td class="r num">${a == null ? "–" : fmt(a)}</td><td>${esc(h.bemerkung)}</td></tr>`; }).join("")}
-        </tbody></table></div>` : `<div class="card empty">Noch keine archivierten Quellen${S.f.suche || S.f.standort ? " für diesen Filter" : ""}. Sobald du bei einem Strahler „Quelle tauschen“ nutzt, erscheint die alte Quelle hier.</div>`}`;
+        </tbody></table></div>` : `<div class="card empty">Noch keine archivierten Strahler${S.f.suche || S.f.standort ? " für diesen Filter" : ""}. Sobald du einen Strahler tauschst oder umsetzt, erscheint der alte Strahler hier.</div>`}`;
   },
 
   einstellungen() {
@@ -698,13 +697,14 @@ function oeffneEditor(coll, i) {
     <div class="dlg-h">${istS && !neu ? nkBadge(o.nuklid) : ""}<h3>${neu ? `${esc(def.t)} anlegen` : esc(def.name(o) || def.t)}</h3><button type="button" class="iconbtn" data-act="close" title="Schließen">${ico("x")}</button></div>
     <div class="dlg-b">
       ${istS && neu ? (() => { const l = leereGeraete(); return l.length ? `<fieldset class="fs"><legend>Leeres Gerät übernehmen</legend>
-        <label class="f w">Gerät ohne Quelle auswählen (füllt Gerätenummer, Standort, Typ und Nuklid vor)<select id="leerGeraet"><option value="">– neues Gerät von Hand eingeben –</option>
+        <label class="f w">Leeres Gerät auswählen (füllt Gerätenummer, Standort, Typ und Nuklid vor)<select id="leerGeraet"><option value="">– neues Gerät von Hand eingeben –</option>
         ${D().standorte.filter(st => l.some(x => x.g.standort === st)).map(st => `<optgroup label="${esc(ort(st))}">${l.filter(x => x.g.standort === st).map(x => `<option value="${esc(x.g.id)}">${esc(x.g.geraet)}${x.g.status ? ` · ${esc(x.g.status)}` : ""}${x.vorhanden ? " · Eintrag vorhanden" : ""}</option>`).join("")}</optgroup>`).join("")}
         </select></label></fieldset>` : ""; })() : ""}
       ${istS ? `<div class="calcbox" id="calc"></div>` : ""}
-      ${istS && !neu ? `<button type="button" class="btn" style="width:100%;margin-bottom:20px" data-act="tausch" data-i="${i}">${ico("swap")} Quelle tauschen (neue Lieferung eintragen)</button>` : ""}
+      ${istS && !neu ? `<button type="button" class="btn" style="width:100%;margin-bottom:20px" data-act="tausch" data-i="${i}">${ico("swap")} Strahler tauschen (neue Lieferung eintragen)</button>
+        <button type="button" class="btn" style="width:100%;margin:-12px 0 20px" data-act="umsetzen" data-i="${i}">${ico("swap")} Strahler in anderes Gerät umsetzen</button>` : ""}
       ${def.gruppen.map(([t, fs]) => `<fieldset class="fs"><legend>${esc(t)}</legend><div class="fgrid">${fs.map(f => feld(f, o[f.k])).join("")}</div></fieldset>`).join("")}
-      ${istS && o.historie?.length ? `<fieldset class="fs"><legend>Frühere Quellen</legend><ul class="list histo">${[...o.historie].reverse().map(h => `<li><span>${esc(h.strahlerNr || "ohne Nr.")}<br><span class="faint">Eingang ${fmtDatum(h.eingang) || "–"} · ersetzt am ${fmtDatum(h.getauschtAm)}</span></span><span class="num">${fmt(h.aktivitaetEingangGBq)} GBq</span></li>`).join("")}</ul></fieldset>` : ""}
+      ${istS && o.historie?.length ? `<fieldset class="fs"><legend>Frühere Strahler</legend><ul class="list histo">${[...o.historie].reverse().map(h => `<li><span>${esc(h.strahlerNr || "ohne Nr.")}<br><span class="faint">Eingang ${fmtDatum(h.eingang) || "–"} · ersetzt am ${fmtDatum(h.getauschtAm)}</span></span><span class="num">${fmt(h.aktivitaetEingangGBq)} GBq</span></li>`).join("")}</ul></fieldset>` : ""}
       <div id="edErr" class="err"></div>
     </div>
     <div class="dlg-f">${neu ? "" : `<button type="button" class="btn ghost danger" data-act="loeschen" data-coll="${coll}" data-i="${i}">${ico("trash")} Löschen</button>`}<span class="sp"></span>
@@ -712,7 +712,7 @@ function oeffneEditor(coll, i) {
   const form = $("#edForm");
   $("#leerGeraet", form)?.addEventListener("change", e => {
     const x = leereGeraete().find(v => v.g.id === e.target.value); if (!x) return;
-    if (x.vorhanden) { dr.close(); toast(`Für ${x.g.geraet} gibt es schon einen Strahler-Eintrag – er wurde geöffnet. Neue Quelle über „Quelle tauschen“ eintragen.`); oeffneEditor("strahler", x.vorhanden.i); return; }
+    if (x.vorhanden) { dr.close(); toast(`Für ${x.g.geraet} gibt es schon einen Strahler-Eintrag – er wurde geöffnet. Neuen Strahler dort über „Strahler tauschen“ eintragen.`); oeffneEditor("strahler", x.vorhanden.i); return; }
     const [typ, nk] = typVorschlag(x.g.geraet);
     $("#f_geraetenummer", form).value = x.g.geraet;
     if (x.g.standort) $("#f_standort", form).value = x.g.standort;
@@ -750,7 +750,7 @@ function oeffneEditor(coll, i) {
         gerSt = pruefEintrag(n);
         if (gerSt) {
           const belegt = D().strahler.find((x, j) => j !== i && !weg(x) && pruefEintrag(x) === gerSt);
-          if (belegt) throw new Error(`Im Gerät ${gerSt.geraet} steckt bereits der Strahler „${belegt.geraetenummer}“. Eine neue Quelle bitte dort über „Quelle tauschen“ eintragen.`);
+          if (belegt) throw new Error(`Im Gerät ${gerSt.geraet} steckt bereits der Strahler „${belegt.geraetenummer}“. Einen neuen Strahler bitte dort über „Strahler tauschen“ eintragen.`);
           if (gl(gerSt.geraet) !== gl(n.geraetenummer) && D().inspektionGeraete.some(g => g !== gerSt && gl(g.geraet) === gl(n.geraetenummer)))
             throw new Error(`Ein anderes Gerät heißt bereits „${n.geraetenummer}“.`);
         }
@@ -796,29 +796,87 @@ function modal(html, onOk) {
 const mKopf = (t, sub) => `<div class="dlg-h"><h3>${esc(t)}</h3><button type="button" class="iconbtn" data-act="mclose" title="Schließen">${ico("x")}</button></div>${sub ? `<div class="dlg-b" style="padding-bottom:0"><p class="hint" style="margin:0">${sub}</p></div>` : ""}`;
 const mFuss = (ok, gefahr) => `<div class="err" id="mErr" style="padding:0 20px"></div><div class="dlg-f"><span class="sp"></span><button type="button" class="btn" data-act="mclose">Abbrechen</button><button class="btn primary"${gefahr ? ' style="background:var(--bad);border-color:var(--bad)"' : ""}>${ok}</button></div>`;
 
+// Schnappschuss der aktuellen Quelle eines Strahlers (für Archiv/Verlauf)
+const quellSchnappschuss = (s, datum, bemerkung) => { const a = aktGBq(s, datum);
+  return { getauschtAm: datum, standort: s.standort, geraet: s.geraet, nuklid: s.nuklid, strahlerNr: s.strahlerNr, halterNr: s.halterNr, kapselZul: s.kapselZul,
+    versandZul: s.versandZul, eingang: s.eingang, aktivitaetEingangGBq: s.aktivitaetEingangGBq, bezugDatum: s.bezugDatum, bezugAktivitaetGBq: s.bezugAktivitaetGBq,
+    aktivitaetBeimTauschGBq: a == null ? null : Math.round(a * 100) / 100, bemerkung }; };
+// Verlauf eines Strahler-Eintrags, der entfernt wird, ins allgemeine Archiv übernehmen
+const verlaufSichern = s => { if (!(s.historie || []).length) return; D().archiv ??= [];
+  s.historie.forEach(h => D().archiv.push({ ...h, geraetenummer: s.geraetenummer, nuklid: h.nuklid || s.nuklid, geraet: h.geraet || s.geraet, standort: h.standort || s.standort })); };
+// Alle Archiv-Einträge: Verlauf der Strahler + allgemeines Archiv
+const archivEintraege = () => { const e = [];
+  D().strahler.forEach((s, i) => (s.historie || []).forEach(h => e.push({ s, i, h })));
+  (D().archiv || []).forEach(h => e.push({ s: { geraetenummer: h.geraetenummer, geraet: h.geraet, nuklid: h.nuklid, standort: h.standort }, i: -1, h }));
+  return e; };
+const QUELLFELDER = ["nuklid", "strahlerNr", "halterNr", "kapselZul", "eingang", "aktivitaetEingangGBq", "bezugDatum", "bezugAktivitaetGBq"];
+
+function quelleUmsetzen(i) {
+  const s = D().strahler[i], gA = pruefEintrag(s);
+  const ziele = D().inspektionGeraete.filter(g => g !== gA).map(g => ({ g, st: D().strahler.find(x => !weg(x) && pruefEintrag(x) === g) }))
+    .sort((a, b) => (D().standorte.indexOf(a.g.standort) - D().standorte.indexOf(b.g.standort)) || a.g.geraet.localeCompare(b.g.geraet, "de", { numeric: true }));
+  modal(mKopf(`Strahler umsetzen · ${s.geraetenummer}`, `Der Strahler <b>${esc(s.strahlerNr || "ohne Nr.")}</b> (${esc(s.nuklid || "")}) kommt in ein anderes Gerät. <b>${esc(s.geraetenummer)}</b> ist danach leer.`) +
+    `<div class="dlg-b"><div class="fgrid">
+      <label class="f w">Ziel-Gerät<select id="u_ziel"><option value="">– bitte wählen –</option>
+        ${D().standorte.filter(st => ziele.some(z => z.g.standort === st)).map(st => `<optgroup label="${esc(ort(st))}">${ziele.filter(z => z.g.standort === st).map(z => {
+          const a = z.st ? aktGBq(z.st, heuteISO()) : null;
+          return `<option value="${esc(z.g.id)}">${esc(z.g.geraet)} · ${a != null ? `bestückt (${esc(z.st.strahlerNr || "")}) – alter Strahler wird archiviert` : "leer"}${z.g.status && !/leer/i.test(z.g.status) ? ` · ${esc(z.g.status)}` : ""}</option>`; }).join("")}</optgroup>`).join("")}
+      </select></label>
+      <label class="f">Datum der Umsetzung<input id="u_datum" type="date" value="${heuteISO()}"></label>
+      <label class="f">Was passiert mit dem alten Strahler im Ziel-Gerät?<input id="u_bem" value="entsorgt"></label>
+      <div class="hint w" id="u_hint"></div></div></div>` + mFuss("Umsetzen"),
+    form => {
+      const gB = D().inspektionGeraete.find(g => g.id === $("#u_ziel", form).value), datum = $("#u_datum", form).value;
+      if (!gB) throw new Error("Bitte das Ziel-Gerät wählen.");
+      if (!datum) throw new Error("Bitte das Datum angeben.");
+      const bem = $("#u_bem", form).value.trim();
+      // 1) Ziel-Gerät: alte Quelle archivieren bzw. Strahler-Eintrag anlegen
+      let iB = D().strahler.findIndex(x => !weg(x) && pruefEintrag(x) === gB);
+      if (iB >= 0) {
+        const b = D().strahler[iB];
+        if (aktGBq(b, datum) != null || b.strahlerNr) b.historie = [...(b.historie || []), quellSchnappschuss(b, datum, bem || "ersetzt")];
+      } else {
+        const [typ] = typVorschlag(gB.geraet);
+        D().strahler.push({ id: neueId("s"), standort: gB.standort, geraetenummer: gB.geraet, geraet: typ || s.geraet, status: "", versandZul: "", bemerkung: "", pruefId: gB.id });
+        iB = D().strahler.length - 1;
+      }
+      const b = D().strahler[iB];
+      QUELLFELDER.forEach(k => { b[k] = s[k]; });
+      b.bemerkung = [b.bemerkung, `Strahler ${s.strahlerNr || ""} am ${fmtDatum(datum)} aus ${s.geraetenummer} umgesetzt`].filter(Boolean).join(" · ");
+      if (/leer/i.test(gB.status || "")) gB.status = "";
+      // 2) Ursprungs-Gerät: Verlauf sichern, Strahler-Eintrag entfernen, Gerät als leer markieren
+      s.historie = [...(s.historie || []), quellSchnappschuss(s, datum, `umgesetzt in ${gB.geraet}`)];
+      verlaufSichern(s);
+      D().strahler.splice(D().strahler.indexOf(s), 1);
+      if (gA && !inaktiv(gA.status)) gA.status = "Leer";
+      $("#drawer").close();
+      geaendert(`Strahler ${s.strahlerNr || ""} umgesetzt: ${s.geraetenummer} → ${gB.geraet}${iB >= 0 ? "" : ""} (${s.geraetenummer} jetzt leer)`);
+      toast(`${gB.geraet} ist jetzt mit ${s.strahlerNr || "dem Strahler"} bestückt, ${s.geraetenummer} ist leer.`);
+    });
+  // Hinweis bei unpassendem Gerätetyp
+  $("#u_ziel").addEventListener("change", e => { const g = D().inspektionGeraete.find(x => x.id === e.target.value); const [, nk] = g ? typVorschlag(g.geraet) : ["", ""];
+    $("#u_hint").innerHTML = g && nk && s.nuklid && nk !== s.nuklid && !/^(SU|RB|SK)/i.test(g.geraet) ? `⚠ ${esc(g.geraet)} ist üblicherweise für ${esc(nk)} – der Strahler ist ${esc(s.nuklid)}.` : ""; });
+}
+
 function quelleTauschen(i) {
   const s = D().strahler[i];
   const f = { k: "akt", l: "Aktivität bei Lieferung", t: "akt" };
-  modal(mKopf(`Quelle tauschen · ${s.geraetenummer}`, `Die bisherige Quelle${s.strahlerNr ? ` <b>${esc(s.strahlerNr)}</b>` : ""} wird mit ihren letzten Daten ins Archiv übernommen.`) +
+  modal(mKopf(`Strahler tauschen · ${s.geraetenummer}`, `Der bisherige Strahler${s.strahlerNr ? ` <b>${esc(s.strahlerNr)}</b>` : ""} wird mit seinen letzten Daten ins Archiv übernommen.`) +
     `<div class="dlg-b"><div class="fgrid">
       <label class="f">Eingang am<input id="t_eingang" type="date" value="${heuteISO()}"></label>${feld(f, "")}
       <label class="f">Neue Strahler/HRQ-Nr.<input id="t_nr"></label><label class="f">Strahlerhalter-Nr.<input id="t_halter" value="${esc(s.halterNr || "")}"></label>
       <label class="f w">Kapsel Zul.-Nr.<input id="t_kapsel" value="${esc(s.kapselZul || "")}"></label>
-      <label class="f w">Bemerkung zur alten Quelle (fürs Archiv, z. B. Rückgabe an IT-Service)<input id="t_bem"></label></div></div>` + mFuss("Quelle tauschen"),
+      <label class="f w">Bemerkung zum alten Strahler (fürs Archiv, z. B. Rückgabe an IT-Service)<input id="t_bem"></label></div></div>` + mFuss("Strahler tauschen"),
     form => {
       const akt = lese(f, form), eingang = $("#t_eingang", form).value;
       if (!eingang) throw new Error("Bitte das Eingangsdatum angeben.");
-      if (!akt) throw new Error("Bitte die Aktivität der neuen Quelle angeben.");
-      const aktTausch = aktGBq(s, eingang);
-      const alt = { getauschtAm: eingang, standort: s.standort, geraet: s.geraet, nuklid: s.nuklid, strahlerNr: s.strahlerNr, halterNr: s.halterNr,
-        kapselZul: s.kapselZul, versandZul: s.versandZul, eingang: s.eingang, aktivitaetEingangGBq: s.aktivitaetEingangGBq,
-        bezugDatum: s.bezugDatum, bezugAktivitaetGBq: s.bezugAktivitaetGBq, aktivitaetBeimTauschGBq: aktTausch == null ? null : Math.round(aktTausch * 100) / 100,
-        bemerkung: $("#t_bem", form).value.trim() };
+      if (!akt) throw new Error("Bitte die Aktivität des neuen Strahlers angeben.");
+      const alt = quellSchnappschuss(s, eingang, $("#t_bem", form).value.trim());
       const hatteQuelle = s.eingang || s.strahlerNr || hatBezug(s);
       D().strahler[i] = { ...s, historie: [...(s.historie || []), ...(hatteQuelle ? [alt] : [])], eingang, aktivitaetEingangGBq: akt,
         bezugDatum: "", bezugAktivitaetGBq: null,
         strahlerNr: $("#t_nr", form).value.trim(), halterNr: $("#t_halter", form).value.trim(), kapselZul: $("#t_kapsel", form).value.trim() };
-      $("#drawer").close(); geaendert(`Quelle getauscht: ${s.geraetenummer} (${fmt(akt)} GBq)`);
+      $("#drawer").close(); geaendert(`Strahler getauscht: ${s.geraetenummer} (${fmt(akt)} GBq)`);
     });
 }
 
@@ -907,6 +965,7 @@ document.addEventListener("click", e => {
   else if (a === "close") $("#drawer").close();
   else if (a === "mclose") $("#modal").close();
   else if (a === "tausch") quelleTauschen(+ds.i);
+  else if (a === "umsetzen") quelleUmsetzen(+ds.i);
   else if (a === "erledigt") { e.stopPropagation(); erledigt(ds.coll, +ds.i, ds.feld, ds.n); }
   else if (a === "loeschen") {
     const def = COLL[ds.coll], o = D()[ds.coll][+ds.i];
@@ -916,7 +975,7 @@ document.addEventListener("click", e => {
     }
     const ger = ds.coll === "strahler" ? pruefEintrag(o) : null;
     modal(mKopf(`${def.t} löschen?`, `<b>${esc(def.name(o))}</b> wird entfernt.${ger ? ` Das Gerät <b>${esc(ger.geraet)}</b> bleibt unter Prüfungen erhalten und wird als „Leer“ markiert.` : ""} Bis zum Speichern kannst du das über „Verwerfen“ rückgängig machen.`) + mFuss("Löschen", true),
-      () => { D()[ds.coll].splice(+ds.i, 1); if (ger && !inaktiv(ger.status)) ger.status = "Leer"; $("#drawer").close(); geaendert(`${def.t} gelöscht: ${def.name(o)}${ger ? ` (Gerät ${ger.geraet} jetzt leer)` : ""}`); });
+      () => { if (ds.coll === "strahler") verlaufSichern(o); D()[ds.coll].splice(+ds.i, 1); if (ger && !inaktiv(ger.status)) ger.status = "Leer"; $("#drawer").close(); geaendert(`${def.t} gelöscht: ${def.name(o)}${ger ? ` (Gerät ${ger.geraet} jetzt leer)` : ""}`); });
   }
   else if (a === "delGen") { const g = D().genehmigungen[+ds.i]; D().genehmigungen.splice(+ds.i, 1); geaendert(`Genehmigungswert entfernt: ${g.standort === "Gesamt" ? "Gesamt" : ort(g.standort)} ${g.nuklid}`); }
   else if (a === "neuStandort") modal(mKopf("Standort hinzufügen") + `<div class="dlg-b"><div class="fgrid"><label class="f">Kürzel<input id="ns_k" maxlength="6" placeholder="z. B. DD"></label><label class="f">Name<input id="ns_n" placeholder="z. B. Dresden"></label></div></div>` + mFuss("Hinzufügen"),
@@ -926,9 +985,9 @@ document.addEventListener("click", e => {
   else if (a === "discard") modal(mKopf("Änderungen verwerfen?", `${S.aend.length === 1 ? "Die ungespeicherte Änderung geht" : `Alle ${S.aend.length} ungespeicherten Änderungen gehen`} verloren.`) + mFuss("Verwerfen", true), () => { verwerfen(); });
   else if (a === "archivCsv") {
     const z = [["getauscht am", "Standort", "Gerät", "Gerätetyp", "Nuklid", "Strahler/HRQ-Nr.", "Halter-Nr.", "Kapsel Zul.", "Versandstück", "Eingang", "Lieferung GBq", "beim Tausch Ci", "beim Tausch GBq", "Bemerkung"]];
-    D().strahler.forEach(s => (s.historie || []).forEach(h => { const a = h.aktivitaetBeimTauschGBq ?? (h.getauschtAm ? aktGBq({ ...h, nuklid: h.nuklid || s.nuklid }, h.getauschtAm) : null);
+    archivEintraege().forEach(({ s, h }) => { const a = h.aktivitaetBeimTauschGBq ?? (h.getauschtAm ? aktGBq({ ...h, nuklid: h.nuklid || s.nuklid }, h.getauschtAm) : null);
       z.push([fmtDatum(h.getauschtAm), ort(h.standort || s.standort), s.geraetenummer, h.geraet || s.geraet, h.nuklid || s.nuklid, h.strahlerNr, h.halterNr, h.kapselZul, h.versandZul, fmtDatum(h.eingang),
-        h.aktivitaetEingangGBq == null ? "" : fmt(h.aktivitaetEingangGBq), a == null ? "" : fmt(a / GBQ_CI), a == null ? "" : fmt(a), h.bemerkung]); }));
+        h.aktivitaetEingangGBq == null ? "" : fmt(h.aktivitaetEingangGBq), a == null ? "" : fmt(a / GBQ_CI), a == null ? "" : fmt(a), h.bemerkung]); });
     const csv = "\ufeff" + z.map(r => r.map(v => `"${String(v ?? "").replaceAll('"', '""')}"`).join(";")).join("\r\n");
     const l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); l.download = `strahler-archiv-${heuteISO()}.csv`; l.click();
   }

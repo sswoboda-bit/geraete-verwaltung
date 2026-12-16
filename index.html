@@ -363,6 +363,25 @@ const leereGeraete = () => D().inspektionGeraete.map(g => {
   return aktiv ? null : { g, vorhanden: st[0] || null };
 }).filter(Boolean).sort((a, b) => (D().standorte.indexOf(a.g.standort) - D().standorte.indexOf(b.g.standort)) || a.g.geraet.localeCompare(b.g.geraet, "de", { numeric: true }));
 // Welche Nuklide in welchen Gerätetyp dürfen (nach Gerätenummer)
+// Vorschlagslisten für Zulassungsnummern (aus allen bisherigen Strahlern, Historie und Archiv)
+const zulFamilie = x => { const n = String(x || "").toUpperCase();
+  if (/STRAHLERKOPF|SK-SE|MOLCH/.test(n)) return "SK"; if (/KOMMANDO|^KG/.test(n)) return "KG";
+  if (/TK\s?100/.test(n)) return "TK100"; if (/TK/.test(n)) return "TK30";
+  if (/SU\s?100/.test(n)) return "SU100"; if (/SU\s?50/.test(n)) return "SU50"; if (/RB-?1/.test(n)) return "RB1";
+  if (/\bTI/.test(n)) return "TI"; if (/\bSE/.test(n)) return "SE"; return ""; };
+function zulVorschlaege(feld, passt) {
+  const alle = [...D().strahler.flatMap(s => [s, ...(s.historie || []).map(h => ({ ...s, ...h }))]), ...(D().archiv || [])];
+  const z = new Map(); for (const e of alle) { const v = String(e[feld] || "").trim(); if (v && !/^[-–]+$/.test(v) && passt(e)) z.set(v, (z.get(v) || 0) + 1); }
+  return [...z].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+function fuelleListe(dl, liste) { dl.innerHTML = liste.map(([v, n]) => `<option value="${esc(v)}" label="${n}× verwendet"></option>`).join(""); }
+const kapselListe = nk => zulVorschlaege("kapselZul", e => !nk || e.nuklid === nk);
+function versandListe(typ, name) {
+  const fam = zulFamilie(typ) || zulFamilie(name), t = String(typ || "").trim().toLowerCase();
+  if (fam) return zulVorschlaege("versandZul", e => (zulFamilie(e.geraet) || zulFamilie(e.geraetenummer)) === fam);
+  if (t) { const l = zulVorschlaege("versandZul", e => String(e.geraet || "").trim().toLowerCase() === t); if (l.length) return l; }
+  return zulVorschlaege("versandZul", () => true);
+}
 function erlaubteNuklide(name) {
   const n = String(name || "").toUpperCase().trim();
   if (/^(MOLCH )?SK-SE/.test(n) || /^SE[\s-]?\d/.test(n)) return ["Se75"];
@@ -748,6 +767,13 @@ function oeffneEditor(coll, i) {
       if (e && e.length === 1 && sel.value !== e[0]) sel.value = e[0];
       [...sel.options].forEach(o => { o.disabled = !!(e && o.value && !e.includes(o.value)); }); };
     $("#f_geraetenummer", form).addEventListener("input", nkPruef); $("#leerGeraet", form)?.addEventListener("change", nkPruef); nkPruef(); }
+  if (istS) { form.insertAdjacentHTML("beforeend", `<datalist id="dl_kapsel"></datalist><datalist id="dl_versand"></datalist>`);
+    $("#f_kapselZul", form).setAttribute("list", "dl_kapsel"); $("#f_versandZul", form).setAttribute("list", "dl_versand");
+    $("#f_kapselZul", form).placeholder = "Auswählen oder eintragen"; $("#f_versandZul", form).placeholder = "Auswählen oder eintragen";
+    const zulListen = () => { fuelleListe($("#dl_kapsel", form), kapselListe($("#f_nuklid", form).value));
+      fuelleListe($("#dl_versand", form), versandListe($("#f_geraet", form).value, $("#f_geraetenummer", form).value)); };
+    ["#f_nuklid", "#f_geraet", "#f_geraetenummer"].forEach(id => { $(id, form).addEventListener("input", zulListen); $(id, form).addEventListener("change", zulListen); });
+    $("#leerGeraet", form)?.addEventListener("change", zulListen); zulListen(); }
   form.addEventListener("input", calc); form.addEventListener("change", calc); calc();
   form.onsubmit = e => {
     e.preventDefault();
@@ -883,7 +909,7 @@ function quelleTauschen(i) {
     `<div class="dlg-b"><div class="fgrid">
       <label class="f">Eingang am<input id="t_eingang" type="date" value="${heuteISO()}"></label>${feld(f, "")}
       <label class="f">Neue Strahler/HRQ-Nr.<input id="t_nr"></label><label class="f">Strahlerhalter-Nr.<input id="t_halter" value="${esc(s.halterNr || "")}"></label>
-      <label class="f w">Kapsel Zul.-Nr.<input id="t_kapsel" value="${esc(s.kapselZul || "")}"></label>
+      <label class="f w">Kapsel Zul.-Nr.<input id="t_kapsel" list="dl_tkapsel" placeholder="Auswählen oder eintragen" value="${esc(s.kapselZul || "")}"><datalist id="dl_tkapsel">${kapselListe(s.nuklid).map(([v, n]) => `<option value="${esc(v)}" label="${n}× verwendet"></option>`).join("")}</datalist></label>
       <label class="f w">Bemerkung zum alten Strahler (fürs Archiv, z. B. Rückgabe an IT-Service)<input id="t_bem"></label></div></div>` + mFuss("Strahler tauschen"),
     form => {
       const akt = lese(f, form), eingang = $("#t_eingang", form).value;

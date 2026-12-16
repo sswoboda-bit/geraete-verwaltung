@@ -717,7 +717,18 @@ function oeffneEditor(coll, i) {
       }
       if (def.p && !n.id) n.id = neueId(def.p);
       if (neu) D()[coll].push(n); else D()[coll][i] = n;
-      dr.close(); geaendert(`${def.t} ${neu ? "angelegt" : "geändert"}: ${def.name(n)}`);
+      // Standort gilt für Strahler und zugehörige Geräteprüfung gemeinsam
+      let mit = "";
+      if (coll === "strahler" && n.standort) {
+        const g = pruefEintrag(n);
+        if (g && g.standort !== n.standort) { g.standort = n.standort; mit = ` (Geräteprüfung ${g.geraet} mitgezogen)`; }
+      } else if (coll === "inspektionGeraete" && n.standort) {
+        const betroffen = D().strahler.filter(x => !weg(x) && pruefEintrag(x) === n && x.standort !== n.standort);
+        betroffen.forEach(x => { x.standort = n.standort; });
+        if (betroffen.length) mit = ` (Strahler ${betroffen.map(x => x.geraetenummer).join(", ")} mitgezogen)`;
+      }
+      dr.close(); geaendert(`${def.t} ${neu ? "angelegt" : "geändert"}: ${def.name(n)}${mit}`);
+      if (mit) toast(`Standort auch übernommen${mit}`);
     } catch (err) { $("#edErr").textContent = err.message; }
   };
   dr.showModal();

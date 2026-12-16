@@ -356,6 +356,20 @@ const einzelPruef = (lbl, ym, titel) => {
   const m = monateBis(ym), k = m < 0 ? "bad" : m <= 1 ? "warn" : "ok";
   return `<span class="badge ${k}" title="${titel} gültig bis ${fmtMonat(ym, true)}">${k === "bad" ? "✗" : k === "ok" ? "✓" : "!"} ${lbl} ${k === "bad" ? "abgelaufen " : "bis "}${fmtMonat(ym)}</span>`;
 };
+// Dichtheitszertifikat: gilt 1 Jahr ab Herstellung des Strahlers bzw. ab dem letzten Dichtheitstest
+const isoPlusJahr = iso => { const [y, m, d] = iso.split("-"); return `${+y + 1}-${m}-${m === "02" && d === "29" ? "28" : d}`; };
+function dichtheit(s) {
+  if (!zaehlt(s)) return null;                         // zurückgegeben, ungeklärt, nicht bestückt
+  const basis = [s.herstellung, s.dichtheitstest].filter(Boolean).sort().pop();
+  const b = basis || s.eingang;
+  if (!b) return { k: "keine", txt: "Herstellungsdatum fehlt" };
+  const bis = isoPlusJahr(b), rest = tage(stichtag(), bis), geschaetzt = !basis;
+  const quelle = geschaetzt ? "Eingang (Herstellungsdatum fehlt)" : basis === s.dichtheitstest ? "Dichtheitstest" : "Herstellung";
+  return { k: rest < 0 ? "bad" : rest <= 60 ? "warn" : "ok", bis, rest, geschaetzt, quelle };
+}
+const dichtBadge = s => { const d = dichtheit(s); if (!d) return "";
+  if (d.k === "keine") return `<span class="badge warn" title="Dichtheitszertifikat: Herstellungsdatum bzw. Dichtheitstest eintragen">Dichtheit fehlt</span>`;
+  return `<span class="badge ${d.k}" title="Dichtheitszertifikat gültig bis ${fmtDatum(d.bis)} (1 Jahr ab ${d.quelle})">${d.k === "bad" ? "✗" : d.k === "ok" ? "✓" : "!"} Dichtheit ${d.k === "bad" ? "abgelaufen " : "bis "}${fmtDatum(d.bis)}${d.geschaetzt ? "*" : ""}</span>`; };
 // Geräte (unter Prüfungen) ohne aktiven Strahler
 const leereGeraete = () => D().inspektionGeraete.map(g => {
   const st = D().strahler.map((x, i) => ({ x, i })).filter(({ x }) => !weg(x) && pruefEintrag(x) === g);
@@ -402,8 +416,8 @@ const typVorschlag = name => { const n = String(name).toUpperCase();
 const pruefBadge = s => {
   if (weg(s) || s.status === "ungeklärt") return "";
   const g = pruefEintrag(s);
-  if (!g) return `<span class="badge" title="Kein Eintrag unter Prüfungen → Strahlengeräte">keine Prüfdaten</span>`;
-  const pills = einzelPruef("JI", g.pruefung1J, "Jahresinspektion (Hersteller)") + " " + einzelPruef("SV", g.pruefung3J, "Sachverständigenprüfung (3-jährlich)");
+  if (!g) return `<span class="badge" title="Kein Eintrag unter Prüfungen → Strahlengeräte">keine Prüfdaten</span> ${dichtBadge(s)}`;
+  const pills = einzelPruef("JI", g.pruefung1J, "Jahresinspektion (Hersteller)") + " " + einzelPruef("SV", g.pruefung3J, "Sachverständigenprüfung (3-jährlich)") + " " + dichtBadge(s);
   if (inaktiv(g.status)) return `<span class="badge">Gerät ${esc(g.status.toLowerCase())}</span> ${pills}`;
   return pills;
 };
@@ -446,6 +460,8 @@ function termine() {
   D().inspektionGeraete.forEach((g, i) => { if (inaktiv(g.status)) return;
     if (g.pruefung1J) t.push({ coll: "inspektionGeraete", i, feld: "pruefung1J", n: 12, art: "1-Jahres-Prüfung", name: g.geraet, st: g.standort, ym: g.pruefung1J });
     if (g.pruefung3J) t.push({ coll: "inspektionGeraete", i, feld: "pruefung3J", n: 36, art: "3-Jahres-Prüfung", name: g.geraet, st: g.standort, ym: g.pruefung3J }); });
+  D().strahler.forEach((s, i) => { const d = dichtheit(s); if (d && d.bis)
+    t.push({ coll: "strahler", i, feld: "dichtheitstest", n: 12, art: d.geschaetzt ? "Dichtheitstest (geschätzt ab Eingang)" : "Dichtheitstest", name: s.geraetenummer, st: s.standort, ym: d.bis.slice(0, 7) }); });
   D().roehren.forEach((r, i) => { if (r.pruefung5J) t.push({ coll: "roehren", i, feld: "pruefung5J", n: 60, art: "5-Jahres-Prüfung", name: r.geraet, st: r.standort, ym: r.pruefung5J }); });
   D().zubehoer.forEach((z, i) => { if (z.naechstePruefung) t.push({ coll: "zubehoer", i, feld: "naechstePruefung", n: 12, art: z.kategorie, name: z.bezeichnung + (z.info ? ` · ${z.info}` : ""), st: z.standort, ym: z.naechstePruefung }); });
   return t.sort((a, b) => a.ym.localeCompare(b.ym));
@@ -462,6 +478,7 @@ const COLL = {
       { k: "pruefId", l: "Gerät (unter Prüfungen)", t: "select", o: () => [["", "– nach Gerätenummer / neu anlegen –"], ...D().inspektionGeraete.map(g => [g.id, `${g.geraet} · ${ort(g.standort)}`])] }]],
     ["Aktueller Strahler", [{ k: "eingang", l: "Eingang am", t: "date" }, { k: "aktivitaetEingangGBq", l: "Aktivität bei Eingang", t: "akt" }, { k: "strahlerNr", l: "Strahler/HRQ-Nr." }, { k: "halterNr", l: "Strahlerhalter-Nr." },
       { k: "bezugAktivitaetGBq", l: "Bekannte Aktivität (nur falls Lieferdaten fehlen)", t: "akt" }, { k: "bezugDatum", l: "… am Datum", t: "date" }]],
+    ["Dichtheit", [{ k: "herstellung", l: "Herstellungsdatum (lt. Dichtheitszertifikat)", t: "date" }, { k: "dichtheitstest", l: "Letzter Dichtheitstest", t: "date" }]],
     ["Zulassungen", [{ k: "kapselZul", l: "Kapsel Zul.-Nr." }, { k: "versandZul", l: "Versandstück-Zul." }]],
     ["Sonstiges", [{ k: "bemerkung", l: "Bemerkung", t: "area" }]] ] },
   inspektionGeraete: { t: "Gerät", p: "g", name: o => o.geraet, gruppen: [["Gerät", [{ k: "geraet", l: "Gerät", req: 1 }, { k: "standort", l: "Standort", t: "select", o: opts.standort },
@@ -549,6 +566,7 @@ const V = {
     const ungeklaert = D().strahler.filter(s => s.status === "ungeklärt").length;
     const ueberEinzel = D().strahler.filter(s => einzelUeber(s).length);
     const pruefAus = D().strahler.filter(s => zaehlt(s) && aktGBq(s, heuteISO()) != null && pruefStatus(s).k === "bad");
+    const dichtAus = D().strahler.filter(s => dichtheit(s)?.k === "bad");
     const nuklide = D().nuklide.map(n => n.name);
     const karte = st => {
       const zeilen = nuklide.filter(n => D().strahler.some(s => s.standort === st && s.nuklid === n && !weg(s)) || genehmigung(st, n))
@@ -561,7 +579,7 @@ const V = {
     const gesamt = nuklide.filter(n => genehmigung("Gesamt", n)).map(n => { const s = summe("Gesamt", n, tag), g = genehmigung("Gesamt", n); return nkZeile(n, s.liefTBq, g.maxTBq, s.anzahl, g.maxAnzahl, 2, s.offen); }).join("");
     const bezug = D().strahler.filter(s => !weg(s) && zaehlt(s) && nurBezug(s)).length;
     // Strahlengeräte zuerst, dann Röhren, dann Zubehör – jeweils nach Fälligkeit
-    const prio = c => ({ inspektionGeraete: 0, roehren: 1, zubehoer: 2 }[c] ?? 3);
+    const prio = c => ({ inspektionGeraete: 0, strahler: 0, roehren: 1, zubehoer: 2 }[c] ?? 3);
     const naechste = [...ueber, ...bald].sort((a, b) => prio(a.coll) - prio(b.coll) || a.ym.localeCompare(b.ym)).slice(0, 7);
     return `<div class="pagehead"><div><h2>Übersicht</h2><p>${fik ? `Simulation zum ${fmtDatum(tag)}` : `Stand heute, ${fmtDatum(heuteISO())}`}</p></div><span class="sp"></span>${simCtl()}</div>${simBanner()}
       <div class="kpis">
@@ -572,6 +590,7 @@ const V = {
         <button class="card kpi ${ungeklaert ? "warn" : ""}" data-act="zuUngeklaert"><div class="v num">${ungeklaert}</div><div class="l">Geräte ungeklärt</div></button>
       </div>
       ${ueberEinzel.length ? `<div class="simbanner" style="border-color:var(--bad);background:var(--bad-soft)">⚠ <span><b style="color:var(--bad)">Max. Einzelaktivität überschritten:</b> ${ueberEinzel.map(s => `<a href="#" data-act="edit" data-coll="strahler" data-i="${D().strahler.indexOf(s)}">${esc(s.geraetenummer)}</a> (${fmt(aktGBq(s, stichtag()) / GBQ_CI)} Ci / ${fmt(aktGBq(s, stichtag()))} GBq)`).join(", ")}</span></div>` : ""}
+      ${dichtAus.length ? `<div class="simbanner" style="border-color:var(--bad);background:var(--bad-soft)">✗ <span><b style="color:var(--bad)">Dichtheitszertifikat abgelaufen – Dichtheitstest nötig:</b> ${dichtAus.map(s => `<a href="#" data-act="edit" data-coll="strahler" data-i="${D().strahler.indexOf(s)}">${esc(s.geraetenummer)}</a>${dichtheit(s).geschaetzt ? "*" : ""} (${esc(ort(s.standort))})`).join(", ")}${dichtAus.some(s => dichtheit(s).geschaetzt) ? ` <span class="hint">* geschätzt ab Eingang, Herstellungsdatum fehlt</span>` : ""}</span><span style="flex:1"></span><button class="btn sm" data-act="zuPruefAus">Alle zeigen</button></div>` : ""}
       ${pruefAus.length ? `<div class="simbanner" style="border-color:var(--bad);background:var(--bad-soft)">✗ <span><b style="color:var(--bad)">Bestückte Geräte mit abgelaufener Prüfung:</b> ${pruefAus.map(s => `<a href="#" data-act="edit" data-coll="strahler" data-i="${D().strahler.indexOf(s)}">${esc(s.geraetenummer)}</a> (${esc(ort(s.standort))})`).join(", ")}</span><span style="flex:1"></span><button class="btn sm" data-act="zuPruefAus">Alle zeigen</button></div>` : ""}
       <div class="section-t">Aktivität und Auslastung je Standort</div>
       <div class="grid-cards">${D().standorte.map(karte).join("")}</div>
@@ -586,11 +605,11 @@ const V = {
   strahler() {
     const tag = stichtag();
     const liste = D().strahler.map((s, i) => ({ s, i })).filter(({ s }) => (!S.f.standort || s.standort === S.f.standort) && (!S.f.nuklid || s.nuklid === S.f.nuklid)
-      && (S.f.status === "alle" || (S.f.status === "pruefung" ? zaehlt(s) && aktGBq(s, heuteISO()) != null && ["bad", "warn", "keine"].includes(pruefStatus(s).k) : S.f.status === "" ? !weg(s) : (s.status || "") === S.f.status)) && treffer(s, ["geraetenummer", "geraet", "nuklid", "strahlerNr", "halterNr", "bemerkung", "status"]));
+      && (S.f.status === "alle" || (S.f.status === "pruefung" ? zaehlt(s) && aktGBq(s, heuteISO()) != null && (["bad", "warn", "keine"].includes(pruefStatus(s).k) || ["bad", "warn", "keine"].includes(dichtheit(s)?.k)) : S.f.status === "" ? !weg(s) : (s.status || "") === S.f.status)) && treffer(s, ["geraetenummer", "geraet", "nuklid", "strahlerNr", "halterNr", "bemerkung", "status"]));
     const kopf = `<div class="pagehead"><div><h2>Strahler</h2><p>Zum Bearbeiten oder für einen Strahlertausch einen Strahler anklicken.</p></div><span class="sp"></span>
       ${simCtl()}<button class="btn primary" data-act="neu" data-coll="strahler">${ico("plus")} Strahler anlegen</button></div>${simBanner()}
       <div class="filters">${suche("Gerätenummer, Typ, Strahler-Nr. …")}${standortSeg()}${seg("nuklid", [["", "Alle Nuklide"], ...D().nuklide.map(n => [n.name, n.name])], S.f.nuklid)}
-      ${seg("status", [["", "Aktuell"], ["ungeklärt", "Ungeklärt"], ["Leihgerät", "Leihgeräte"], ["zurückgegeben", "Zurückgegeben"], ["pruefung", "Prüfung abgelaufen/fehlt"], ["alle", "Alle"]], S.f.status)}
+      ${seg("status", [["", "Aktuell"], ["ungeklärt", "Ungeklärt"], ["Leihgerät", "Leihgeräte"], ["zurückgegeben", "Zurückgegeben"], ["pruefung", "Prüfung/Dichtheit abgelaufen/fehlt"], ["alle", "Alle"]], S.f.status)}
       <span style="flex:1"></span>${seg("strahlerModus", [["liste", ico("list") + "Liste"], ["tabelle", ico("table") + "Tabelle"]], S.f.strahlerModus)}</div>`;
     if (S.f.strahlerModus === "tabelle") {
       const fk = simuliert() ? simDatum() : D().fiktivesDatum;
@@ -620,16 +639,20 @@ const V = {
     const pass = ym => ff === "alle" || (ym && (ff === "ueber" ? monateBis(ym) < 0 : monateBis(ym) >= 0 && monateBis(ym) <= 2));
     const stf = o => !S.f.standort || o.standort === S.f.standort;
     const zaehl = { geraete: 0, roehren: 0, zubehoer: 0 };
-    termine().filter(x => monateBis(x.ym) < 0).forEach(x => zaehl[{ inspektionGeraete: "geraete", roehren: "roehren", zubehoer: "zubehoer" }[x.coll]]++);
+    termine().filter(x => monateBis(x.ym) < 0).forEach(x => zaehl[{ inspektionGeraete: "geraete", strahler: "geraete", roehren: "roehren", zubehoer: "zubehoer" }[x.coll]]++);
     const tabL = (k, l) => [k, l + (zaehl[k] ? ` <span class="badge bad">${zaehl[k]}</span>` : "")];
     let inhalt = "";
+    const dichtPill = o => { const si = D().strahler.findIndex(x => zaehlt(x) && pruefEintrag(x) === o), d = si < 0 ? null : dichtheit(D().strahler[si]);
+      if (!d) return ""; if (d.k === "keine") return `<span class="due none"><span class="lbl">Dichtheit</span>Herstellung fehlt</span>`;
+      return duePill(d.bis.slice(0, 7), { lbl: d.geschaetzt ? "Dichtheit*" : "Dichtheit", coll: "strahler", i: si, feld: "dichtheitstest", n: 12 }); };
+    const dichtYM = o => { const s = D().strahler.find(x => zaehlt(x) && pruefEintrag(x) === o), d = s && dichtheit(s); return d?.bis ? d.bis.slice(0, 7) : ""; };
     if (tab === "geraete") {
-      const l = D().inspektionGeraete.map((o, i) => ({ o, i })).filter(({ o }) => stf(o) && treffer(o, ["geraet", "status", "bemerkung"]) && (ff === "alle" || (!inaktiv(o.status) && (pass(o.pruefung1J) || pass(o.pruefung3J)))))
+      const l = D().inspektionGeraete.map((o, i) => ({ o, i })).filter(({ o }) => stf(o) && treffer(o, ["geraet", "status", "bemerkung"]) && (ff === "alle" || (!inaktiv(o.status) && (pass(o.pruefung1J) || pass(o.pruefung3J))) || pass(dichtYM(o))))
         // nach nächster Fälligkeit; Unklare (stillgelegt, leer oder ohne Termin) ganz unten
         .sort((a, b) => unklar(a.o) - unklar(b.o) || (naechsterTermin(a.o) || "9999").localeCompare(naechsterTermin(b.o) || "9999"));
       inhalt = `<div class="card"><ul class="list">${l.map(({ o, i }) => `<li class="row plain${inaktiv(o.status) ? " dim" : ""}" data-act="edit" data-coll="inspektionGeraete" data-i="${i}">
         <div class="main"><div class="t">${esc(o.geraet)} ${o.status ? `<span class="badge">${esc(o.status)}</span>` : ""}</div><div class="s">${esc(ort(o.standort))}${o.bemerkung ? " · " + esc(o.bemerkung) : ""}</div></div>
-        <div class="act duepills">${inaktiv(o.status) ? (naechsterTermin(o) ? [["1-Jahres", o.pruefung1J], ["3-Jahres", o.pruefung3J]].map(([l, ym]) => `<span class="due plain stumm"><span class="lbl">${l}</span>${ym ? fmtMonat(ym) : "–"}</span>`).join("") : `<span class="hint">keine Prüftermine hinterlegt</span>`) : duePill(o.pruefung1J, { lbl: "1-Jahres", coll: "inspektionGeraete", i, feld: "pruefung1J", n: 12 }) + duePill(o.pruefung3J, { lbl: "3-Jahres", coll: "inspektionGeraete", i, feld: "pruefung3J", n: 36 })}</div></li>`).join("") || `<li class="empty">Keine Einträge</li>`}</ul></div>`;
+        <div class="act duepills">${inaktiv(o.status) ? (naechsterTermin(o) ? [["1-Jahres", o.pruefung1J], ["3-Jahres", o.pruefung3J]].map(([l, ym]) => `<span class="due plain stumm"><span class="lbl">${l}</span>${ym ? fmtMonat(ym) : "–"}</span>`).join("") : `<span class="hint">keine Prüftermine hinterlegt</span>`) : duePill(o.pruefung1J, { lbl: "1-Jahres", coll: "inspektionGeraete", i, feld: "pruefung1J", n: 12 }) + duePill(o.pruefung3J, { lbl: "3-Jahres", coll: "inspektionGeraete", i, feld: "pruefung3J", n: 36 })}${dichtPill(o)}</div></li>`).join("") || `<li class="empty">Keine Einträge</li>`}</ul></div>`;
     } else if (tab === "roehren") {
       const l = D().roehren.map((o, i) => ({ o, i })).filter(({ o }) => stf(o) && treffer(o, ["geraet", "bemerkung"]) && pass(o.pruefung5J))
         .sort((a, b) => (a.o.pruefung5J || "9999").localeCompare(b.o.pruefung5J || "9999"));
@@ -760,7 +783,8 @@ function oeffneEditor(coll, i) {
       $("#calc").innerHTML = a == null ? `<div style="grid-column:1/-1" class="hint">Sobald Eingangsdatum und Aktivität eingetragen sind, siehst du hier die heutige Aktivität.</div>` :
         `<div><div class="v num" style="font-size:24px">${fmt(a / GBQ_CI)}</div><div class="l"><b>Ci heute</b></div></div><div><div class="v num" style="font-weight:500">${fmt(a)}</div><div class="l">GBq heute</div></div>
          <div><div class="v num" style="font-weight:500">${fk == null ? "–" : `${fmt(fk / GBQ_CI)} Ci`}</div><div class="l">${fk == null ? "" : `${fmt(fk)} GBq · `}am ${fd ? fmtDatum(fd) : "Simulationsdatum"}</div></div>
-         <div class="bar nk" style="--c:var(${nkVar(tmp.nuklid)})"><i style="width:${(rest || 0) * 100}%"></i></div><div class="l" style="grid-column:1/-1">noch ${fmt(rest * 100, 0)} % der Lieferaktivität</div>`;
+         <div class="bar nk" style="--c:var(${nkVar(tmp.nuklid)})"><i style="width:${(rest || 0) * 100}%"></i></div><div class="l" style="grid-column:1/-1">noch ${fmt(rest * 100, 0)} % der Lieferaktivität</div>` + (() => { const d = dichtheit(tmp);
+          return d ? `<div class="l" style="grid-column:1/-1">${d.k === "keine" ? "Dichtheitszertifikat: Herstellungsdatum fehlt" : `Dichtheitszertifikat gültig bis <b>${fmtDatum(d.bis)}</b> (1 Jahr ab ${d.quelle})`}</div>` : ""; })();
     } catch { }
   };
   if (istS) { const nkPruef = () => { const e = erlaubteNuklide($("#f_geraetenummer", form).value), sel = $("#f_nuklid", form);
@@ -842,7 +866,7 @@ const mFuss = (ok, gefahr) => `<div class="err" id="mErr" style="padding:0 20px"
 // Schnappschuss der aktuellen Quelle eines Strahlers (für Archiv/Verlauf)
 const quellSchnappschuss = (s, datum, bemerkung) => { const a = aktGBq(s, datum);
   return { getauschtAm: datum, standort: s.standort, geraet: s.geraet, nuklid: s.nuklid, strahlerNr: s.strahlerNr, halterNr: s.halterNr, kapselZul: s.kapselZul,
-    versandZul: s.versandZul, eingang: s.eingang, aktivitaetEingangGBq: s.aktivitaetEingangGBq, bezugDatum: s.bezugDatum, bezugAktivitaetGBq: s.bezugAktivitaetGBq,
+    versandZul: s.versandZul, eingang: s.eingang, aktivitaetEingangGBq: s.aktivitaetEingangGBq, bezugDatum: s.bezugDatum, bezugAktivitaetGBq: s.bezugAktivitaetGBq, herstellung: s.herstellung, dichtheitstest: s.dichtheitstest,
     aktivitaetBeimTauschGBq: a == null ? null : Math.round(a * 100) / 100, bemerkung }; };
 // Verlauf eines Strahler-Eintrags, der entfernt wird, ins allgemeine Archiv übernehmen
 const verlaufSichern = s => { if (!(s.historie || []).length) return; D().archiv ??= [];
@@ -852,7 +876,7 @@ const archivEintraege = () => { const e = [];
   D().strahler.forEach((s, i) => (s.historie || []).forEach(h => e.push({ s, i, h })));
   (D().archiv || []).forEach(h => e.push({ s: { geraetenummer: h.geraetenummer, geraet: h.geraet, nuklid: h.nuklid, standort: h.standort }, i: -1, h }));
   return e; };
-const QUELLFELDER = ["nuklid", "strahlerNr", "halterNr", "kapselZul", "eingang", "aktivitaetEingangGBq", "bezugDatum", "bezugAktivitaetGBq"];
+const QUELLFELDER = ["nuklid", "strahlerNr", "halterNr", "kapselZul", "eingang", "aktivitaetEingangGBq", "bezugDatum", "bezugAktivitaetGBq", "herstellung", "dichtheitstest"];
 
 function quelleUmsetzen(i) {
   const s = D().strahler[i], gA = pruefEintrag(s);
@@ -909,6 +933,7 @@ function quelleTauschen(i) {
     `<div class="dlg-b"><div class="fgrid">
       <label class="f">Eingang am<input id="t_eingang" type="date" value="${heuteISO()}"></label>${feld(f, "")}
       <label class="f">Neue Strahler/HRQ-Nr.<input id="t_nr"></label><label class="f">Strahlerhalter-Nr.<input id="t_halter" value="${esc(s.halterNr || "")}"></label>
+      <label class="f">Herstellungsdatum (lt. Dichtheitszertifikat)<input id="t_herst" type="date"></label>
       <label class="f w">Kapsel Zul.-Nr.<input id="t_kapsel" list="dl_tkapsel" placeholder="Auswählen oder eintragen" value="${esc(s.kapselZul || "")}"><datalist id="dl_tkapsel">${kapselListe(s.nuklid).map(([v, n]) => `<option value="${esc(v)}" label="${n}× verwendet"></option>`).join("")}</datalist></label>
       <label class="f w">Bemerkung zum alten Strahler (fürs Archiv, z. B. Rückgabe an IT-Service)<input id="t_bem"></label></div></div>` + mFuss("Strahler tauschen"),
     form => {
@@ -919,13 +944,22 @@ function quelleTauschen(i) {
       const hatteQuelle = s.eingang || s.strahlerNr || hatBezug(s);
       D().strahler[i] = { ...s, historie: [...(s.historie || []), ...(hatteQuelle ? [alt] : [])], eingang, aktivitaetEingangGBq: akt,
         bezugDatum: "", bezugAktivitaetGBq: null,
-        strahlerNr: $("#t_nr", form).value.trim(), halterNr: $("#t_halter", form).value.trim(), kapselZul: $("#t_kapsel", form).value.trim() };
+        strahlerNr: $("#t_nr", form).value.trim(), halterNr: $("#t_halter", form).value.trim(), kapselZul: $("#t_kapsel", form).value.trim(),
+        herstellung: $("#t_herst", form).value, dichtheitstest: "" };
       $("#drawer").close(); geaendert(`Strahler getauscht: ${s.geraetenummer} (${fmt(akt)} GBq)`);
     });
 }
 
 function erledigt(coll, i, feldname, n) {
   const o = D()[coll][i], name = COLL[coll].name(o);
+  if (feldname === "dichtheitstest") {
+    const d = dichtheit(o);
+    return modal(mKopf("Dichtheitstest erledigt", `<b>${esc(name)}</b> · ${esc(ort(o.standort))} · Zertifikat bisher gültig bis ${d?.bis ? fmtDatum(d.bis) : "–"}`) +
+      `<div class="dlg-b"><label class="f">Dichtheitstest durchgeführt am<input id="m_dt" type="date" value="${heuteISO()}"></label>
+       <p class="hint">Das Zertifikat gilt dann 1 Jahr ab diesem Datum.</p></div>` + mFuss("Eintragen"),
+      form => { const v = $("#m_dt", form).value; if (!v) throw new Error("Bitte ein Datum wählen.");
+        D().strahler[i] = { ...o, dichtheitstest: v }; geaendert(`Dichtheitstest erledigt: ${name}, gültig bis ${fmtDatum(isoPlusJahr(v))}`); });
+  }
   const lbl = { pruefung1J: "1-Jahres-Prüfung", pruefung3J: "3-Jahres-Prüfung", pruefung5J: "5-Jahres-Prüfung", naechstePruefung: "Prüfung" }[feldname];
   const jahre = n / 12;
   modal(mKopf(`${lbl} erledigt`, `<b>${esc(name)}</b> · ${esc(ort(o.standort))} · bisher fällig ${fmtMonat(o[feldname], true) || "–"}`) +
@@ -989,7 +1023,7 @@ async function anmelden() {
 function starten() { $("#login").classList.add("hidden"); $("#app").classList.remove("hidden"); render(); }
 
 // ================= Ereignisse =================
-const TAB_VON = { inspektionGeraete: "geraete", roehren: "roehren", zubehoer: "zubehoer" };
+const TAB_VON = { inspektionGeraete: "geraete", strahler: "geraete", roehren: "roehren", zubehoer: "zubehoer" };
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-act]"); if (!t) return;
   const a = t.dataset.act, ds = t.dataset;

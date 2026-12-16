@@ -428,7 +428,7 @@ const COLL = {
   strahler: { t: "Strahler", p: "s", name: o => o.geraetenummer, gruppen: [
     ["Gerät", [{ k: "geraetenummer", l: "Gerätenummer", req: 1 }, { k: "geraet", l: "Gerätetyp" }, { k: "standort", l: "Standort", t: "select", o: opts.standort }, { k: "nuklid", l: "Nuklid", t: "select", o: () => [["", "– unbekannt –"], ...opts.nuklid()] },
       { k: "status", l: "Status", t: "select", o: () => STATUS },
-      { k: "pruefId", l: "Geräteprüfung (Eintrag unter Prüfungen)", t: "select", o: () => [["", "– automatisch nach Name –"], ...D().inspektionGeraete.map(g => [g.id, `${g.geraet} · ${ort(g.standort)}`])] }]],
+      { k: "pruefId", l: "Gerät (unter Prüfungen)", t: "select", o: () => [["", "– nach Gerätenummer / neu anlegen –"], ...D().inspektionGeraete.map(g => [g.id, `${g.geraet} · ${ort(g.standort)}`])] }]],
     ["Aktuelle Quelle", [{ k: "eingang", l: "Eingang am", t: "date" }, { k: "aktivitaetEingangGBq", l: "Aktivität bei Eingang", t: "akt" }, { k: "strahlerNr", l: "Strahler/HRQ-Nr." }, { k: "halterNr", l: "Strahlerhalter-Nr." },
       { k: "bezugAktivitaetGBq", l: "Bekannte Aktivität (nur falls Lieferdaten fehlen)", t: "akt" }, { k: "bezugDatum", l: "… am Datum", t: "date" }]],
     ["Zulassungen", [{ k: "kapselZul", l: "Kapsel Zul.-Nr." }, { k: "versandZul", l: "Versandstück-Zul." }]],
@@ -744,21 +744,43 @@ function oeffneEditor(coll, i) {
         const dopp = D()[coll].find((x, j) => j !== i && gleich(x[nameFeld]) === gleich(n[nameFeld]) && !(coll === "strahler" && weg(x)));
         if (dopp) throw new Error(`„${n[nameFeld]}“ gibt es bereits${dopp.standort ? ` (${ort(dopp.standort)})` : ""}. Bitte eine andere Bezeichnung wählen oder den vorhandenen Eintrag bearbeiten.`);
       }
+      const gl = v => String(v || "").toLowerCase().replace(/[\s\-_.]/g, "");
+      let gerSt = null;
+      if (coll === "strahler") {
+        gerSt = pruefEintrag(n);
+        if (gerSt) {
+          const belegt = D().strahler.find((x, j) => j !== i && !weg(x) && pruefEintrag(x) === gerSt);
+          if (belegt) throw new Error(`Im Gerät ${gerSt.geraet} steckt bereits der Strahler „${belegt.geraetenummer}“. Eine neue Quelle bitte dort über „Quelle tauschen“ eintragen.`);
+          if (gl(gerSt.geraet) !== gl(n.geraetenummer) && D().inspektionGeraete.some(g => g !== gerSt && gl(g.geraet) === gl(n.geraetenummer)))
+            throw new Error(`Ein anderes Gerät heißt bereits „${n.geraetenummer}“.`);
+        }
+      }
+      if (coll === "inspektionGeraete" && !neu) {
+        const st = D().strahler.find(x => !weg(x) && x.pruefId === n.id);
+        if (st && gl(st.geraetenummer) !== gl(n.geraet) && D().strahler.some(x => x !== st && !weg(x) && gl(x.geraetenummer) === gl(n.geraet)))
+          throw new Error(`Ein Strahler heißt bereits „${n.geraet}“.`);
+      }
       if (def.p && !n.id) n.id = neueId(def.p);
       if (neu) D()[coll].push(n); else D()[coll][i] = n;
       // Standort gilt für Strahler und zugehörige Geräteprüfung gemeinsam
       let mit = "";
-      if (coll === "strahler" && n.standort) {
-        const g = pruefEintrag(n);
+      if (coll === "strahler") {
+        // Ein Strahler gehört immer zu einem Gerät – fehlt es, wird es unter Prüfungen angelegt
+        let g = gerSt;
+        if (!g) { g = { id: neueId("g"), geraet: n.geraetenummer, standort: n.standort, pruefung1J: "", pruefung3J: "", status: "", bemerkung: "" }; D().inspektionGeraete.push(g); mit += ` (Gerät ${g.geraet} unter Prüfungen angelegt – Prüftermine eintragen)`; }
+        n.pruefId = g.id;
+        if (g.geraet !== n.geraetenummer) { mit += ` (Gerät ${g.geraet} umbenannt in ${n.geraetenummer})`; g.geraet = n.geraetenummer; }
         if (g && g.standort !== n.standort) { g.standort = n.standort; mit = ` (Geräteprüfung ${g.geraet} mitgezogen)`; }
         if (g && /leer/i.test(g.status || "") && aktGBq(n, heuteISO()) != null) { g.status = ""; mit += ` (${g.geraet} nicht mehr leer)`; }
-      } else if (coll === "inspektionGeraete" && n.standort) {
-        const betroffen = D().strahler.filter(x => !weg(x) && pruefEintrag(x) === n && x.standort !== n.standort);
+      } else if (coll === "inspektionGeraete") {
+        const st = D().strahler.find(x => !weg(x) && x.pruefId === n.id);
+        if (st && st.geraetenummer !== n.geraet) { mit += ` (Strahler ${st.geraetenummer} umbenannt in ${n.geraet})`; st.geraetenummer = n.geraet; }
+        const betroffen = D().strahler.filter(x => !weg(x) && pruefEintrag(x) === n && n.standort && x.standort !== n.standort);
         betroffen.forEach(x => { x.standort = n.standort; });
-        if (betroffen.length) mit = ` (Strahler ${betroffen.map(x => x.geraetenummer).join(", ")} mitgezogen)`;
+        if (betroffen.length) mit += ` (Strahler ${betroffen.map(x => x.geraetenummer).join(", ")} mitgezogen)`;
       }
       dr.close(); geaendert(`${def.t} ${neu ? "angelegt" : "geändert"}: ${def.name(n)}${mit}`);
-      if (mit) toast(`Standort auch übernommen${mit}`);
+      if (mit) toast(`Gerät und Strahler abgeglichen${mit}`);
     } catch (err) { $("#edErr").textContent = err.message; }
   };
   dr.showModal();
@@ -888,8 +910,13 @@ document.addEventListener("click", e => {
   else if (a === "erledigt") { e.stopPropagation(); erledigt(ds.coll, +ds.i, ds.feld, ds.n); }
   else if (a === "loeschen") {
     const def = COLL[ds.coll], o = D()[ds.coll][+ds.i];
-    modal(mKopf(`${def.t} löschen?`, `<b>${esc(def.name(o))}</b> wird entfernt. Bis zum Speichern kannst du das über „Verwerfen“ rückgängig machen.`) + mFuss("Löschen", true),
-      () => { D()[ds.coll].splice(+ds.i, 1); $("#drawer").close(); geaendert(`${def.t} gelöscht: ${def.name(o)}`); });
+    if (ds.coll === "inspektionGeraete") {
+      const st = D().strahler.find(x => !weg(x) && pruefEintrag(x) === o);
+      if (st) { toast(`In ${o.geraet} steckt der Strahler „${st.geraetenummer}“. Zuerst den Strahler löschen oder als zurückgegeben markieren.`); return; }
+    }
+    const ger = ds.coll === "strahler" ? pruefEintrag(o) : null;
+    modal(mKopf(`${def.t} löschen?`, `<b>${esc(def.name(o))}</b> wird entfernt.${ger ? ` Das Gerät <b>${esc(ger.geraet)}</b> bleibt unter Prüfungen erhalten und wird als „Leer“ markiert.` : ""} Bis zum Speichern kannst du das über „Verwerfen“ rückgängig machen.`) + mFuss("Löschen", true),
+      () => { D()[ds.coll].splice(+ds.i, 1); if (ger && !inaktiv(ger.status)) ger.status = "Leer"; $("#drawer").close(); geaendert(`${def.t} gelöscht: ${def.name(o)}${ger ? ` (Gerät ${ger.geraet} jetzt leer)` : ""}`); });
   }
   else if (a === "delGen") { const g = D().genehmigungen[+ds.i]; D().genehmigungen.splice(+ds.i, 1); geaendert(`Genehmigungswert entfernt: ${g.standort === "Gesamt" ? "Gesamt" : ort(g.standort)} ${g.nuklid}`); }
   else if (a === "neuStandort") modal(mKopf("Standort hinzufügen") + `<div class="dlg-b"><div class="fgrid"><label class="f">Kürzel<input id="ns_k" maxlength="6" placeholder="z. B. DD"></label><label class="f">Name<input id="ns_n" placeholder="z. B. Dresden"></label></div></div>` + mFuss("Hinzufügen"),

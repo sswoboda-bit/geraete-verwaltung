@@ -349,8 +349,19 @@ function pruefStatus(s) {
   if (m <= 1) return { k: "warn", txt: `Prüfung fällig ${fmtMonat(t[0])}`, g };
   return { k: luecke ? "warn" : "ok", txt: luecke ? `geprüft bis ${fmtMonat(t[0])} – ${!g.pruefung1J ? "1-Jahres" : "3-Jahres"} fehlt` : `geprüft bis ${fmtMonat(t[0])}`, g };
 }
-const pruefBadge = s => { if (weg(s) || s.status === "ungeklärt") return ""; const p = pruefStatus(s);
-  return `<span class="badge ${p.k === "ok" ? "ok" : p.k === "bad" ? "bad" : p.k === "warn" ? "warn" : ""}" title="${esc(p.g ? `1-Jahres: ${fmtMonat(p.g.pruefung1J) || "–"} · 3-Jahres: ${fmtMonat(p.g.pruefung3J) || "–"}` : "Kein Eintrag unter Prüfungen → Strahlengeräte")}">${p.k === "ok" ? "✓ " : p.k === "bad" ? "✗ " : ""}${esc(p.txt)}</span>`; };
+// Zwei getrennte Anzeigen: Jahresinspektion (1-Jahres) und Sachverständigenprüfung (3-Jahres)
+const einzelPruef = (lbl, ym, titel) => {
+  if (!ym) return `<span class="badge warn" title="${titel}: kein Termin hinterlegt">${lbl} fehlt</span>`;
+  const m = monateBis(ym), k = m < 0 ? "bad" : m <= 1 ? "warn" : "ok";
+  return `<span class="badge ${k}" title="${titel} gültig bis ${fmtMonat(ym, true)}">${k === "bad" ? "✗" : k === "ok" ? "✓" : "!"} ${lbl} ${k === "bad" ? "abgelaufen " : "bis "}${fmtMonat(ym)}</span>`;
+};
+const pruefBadge = s => {
+  if (weg(s) || s.status === "ungeklärt") return "";
+  const g = pruefEintrag(s);
+  if (!g) return `<span class="badge" title="Kein Eintrag unter Prüfungen → Strahlengeräte">keine Prüfdaten</span>`;
+  if (inaktiv(g.status)) return `<span class="badge">Gerät ${esc(g.status.toLowerCase())}</span>`;
+  return einzelPruef("JI", g.pruefung1J, "Jahresinspektion (Hersteller)") + " " + einzelPruef("SV", g.pruefung3J, "Sachverständigenprüfung (3-jährlich)");
+};
 const statusBadge = s => einzelBadge(s) + " " + ({ "Leihgerät": `<span class="badge info">Leihgerät</span>`, "ungeklärt": `<span class="badge warn">ungeklärt</span>`,
   "nicht bestückt": `<span class="badge">nicht bestückt</span>`, "zurückgegeben": `<span class="badge">zurückgegeben</span>` }[s.status] || "") + (nurBezug(s) ? ` <span class="badge warn" title="Lieferdatum/-aktivität fehlen – Aktivität aus Bezugswert ${fmt(s.bezugAktivitaetGBq)} GBq am ${fmtDatum(s.bezugDatum)}">Lieferaktivität fehlt</span>` : "");
 
@@ -538,7 +549,7 @@ const V = {
       <span style="flex:1"></span>${seg("strahlerModus", [["liste", ico("list") + "Liste"], ["tabelle", ico("table") + "Tabelle"]], S.f.strahlerModus)}</div>`;
     if (S.f.strahlerModus === "tabelle") {
       const fk = simuliert() ? simDatum() : D().fiktivesDatum;
-      return kopf + `<div class="card tablewrap"><table class="data"><thead><tr><th>Standort</th><th>Gerätenummer</th><th>Gerät</th><th>Nuklid</th><th>Status</th><th>Prüfung</th><th class="r">heute Ci</th><th class="r">heute GBq</th>${fk ? `<th class="r">Ci am ${fmtDatum(fk)}</th><th class="r">GBq am ${fmtDatum(fk)}</th>` : ""}<th>Eingang</th><th class="r">Eingang GBq</th><th>Strahler-Nr.</th><th>Halter-Nr.</th><th>Kapsel Zul.</th><th>Versandstück</th><th>Bemerkung</th></tr></thead><tbody>
+      return kopf + `<div class="card tablewrap"><table class="data"><thead><tr><th>Standort</th><th>Gerätenummer</th><th>Gerät</th><th>Nuklid</th><th>Status</th><th>Jahresinspektion / SV-Prüfung</th><th class="r">heute Ci</th><th class="r">heute GBq</th>${fk ? `<th class="r">Ci am ${fmtDatum(fk)}</th><th class="r">GBq am ${fmtDatum(fk)}</th>` : ""}<th>Eingang</th><th class="r">Eingang GBq</th><th>Strahler-Nr.</th><th>Halter-Nr.</th><th>Kapsel Zul.</th><th>Versandstück</th><th>Bemerkung</th></tr></thead><tbody>
         ${liste.map(({ s, i }) => { const a = aktGBq(s, heuteISO()); return `<tr data-act="edit" data-coll="strahler" data-i="${i}"><td>${esc(ort(s.standort))}</td><td><b>${esc(s.geraetenummer)}</b></td><td>${esc(s.geraet)}</td><td>${esc(s.nuklid)}</td><td>${statusBadge(s)}</td><td>${pruefBadge(s)}</td>
           <td class="r num"><b>${a == null ? "–" : fmt(a / GBQ_CI)}</b></td><td class="r num">${a == null ? "–" : fmt(a)}</td>${fk ? `<td class="r num"><b>${fmt((aktGBq(s, fk) ?? NaN) / GBQ_CI)}</b></td><td class="r num">${fmt(aktGBq(s, fk) ?? NaN)}</td>` : ""}
           <td>${fmtDatum(s.eingang)}</td><td class="r num">${fmt(s.aktivitaetEingangGBq)}</td><td>${esc(s.strahlerNr)}</td><td>${esc(s.halterNr)}</td><td>${esc(s.kapselZul)}</td><td>${esc(s.versandZul)}</td><td>${esc(s.bemerkung)}</td></tr>`; }).join("")}

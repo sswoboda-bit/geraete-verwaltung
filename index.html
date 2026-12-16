@@ -708,6 +708,13 @@ function oeffneEditor(coll, i) {
     e.preventDefault();
     try {
       const n = { ...o }; for (const f of felder) n[f.k] = lese(f, form);
+      // Bezeichnung muss eindeutig sein (ohne Rücksicht auf Groß-/Kleinschreibung, Leerzeichen, Bindestriche)
+      const nameFeld = { strahler: "geraetenummer", inspektionGeraete: "geraet", roehren: "geraet", nuklide: "name" }[coll];
+      if (nameFeld) {
+        const gleich = v => String(v || "").toLowerCase().replace(/[\s\-_.]/g, "");
+        const dopp = D()[coll].find((x, j) => j !== i && gleich(x[nameFeld]) === gleich(n[nameFeld]) && !(coll === "strahler" && weg(x)));
+        if (dopp) throw new Error(`„${n[nameFeld]}“ gibt es bereits${dopp.standort ? ` (${ort(dopp.standort)})` : ""}. Bitte eine andere Bezeichnung wählen oder den vorhandenen Eintrag bearbeiten.`);
+      }
       if (def.p && !n.id) n.id = neueId(def.p);
       if (neu) D()[coll].push(n); else D()[coll][i] = n;
       dr.close(); geaendert(`${def.t} ${neu ? "angelegt" : "geändert"}: ${def.name(n)}`);
